@@ -127,7 +127,17 @@ $S/download.sh ORG/REPO ~/local-llm/models/ORG/REPO
 ```
 
 It re-fetches missing or wrong-size files and ends with `OK ... all files match`. Do not continue
-on anything else. Meanwhile, write the config and the pi provider:
+on anything else.
+
+When the download of a Flash-Next (`qwen4_exp`) build is done, check its norms. Some builds
+store them in a form that makes mlx-vlm write noise (see gotchas, "Folded norms"):
+
+```bash
+python3 $S/fix_folded_norms.py ~/local-llm/models/ORG/REPO --apc-dir ~/local-llm/cache/apc
+```
+
+It prints `OK`, `FIXED` (it wrote `zz-norm-fix.safetensors` and kept the shards), or
+`ALREADY FIXED`. Meanwhile, write the config and the pi provider:
 
 ```bash
 python3 $S/llm_config.py init --home ~/local-llm --models-dir ~/local-llm/models --pick ~/local-llm/setup/pick.json   # once: re-running resets those models' measured values
@@ -137,7 +147,7 @@ python3 $S/llm_config.py show --home ~/local-llm
 ```
 
 Read each chosen repo's model card. If its recommended sampling differs from `llm.json`
-(Flash-Next and Inkling-2-Small use assumed values), fix it with
+(Inkling-2-Small uses assumed values), fix it with
 `llm_config.py set --home ~/local-llm models.KEY.sampling '{...}'`.
 
 Add the shell function (show the user the lines and ask before you append to `~/.zshrc`). If a `pi()`
@@ -156,6 +166,10 @@ For each model key, run in the background (pi sessions closed):
 python3 $S/bench.py --home ~/local-llm --key KEY --json ~/local-llm/logs/bench-KEY.json
 ```
 
+It first asks "What is 17 times 3?" at temperature 0. If the answer is not 51, it stops with
+exit code 4: the build loads but does not work. Run `fix_folded_norms.py` for a Flash-Next build,
+delete the model's folder in `~/local-llm/cache/apc/`, or use the next build in the list.
+
 It measures memory growth with the prompt cache off at 8k and 64k tokens, and projects the peak
 (adding the cache's RAM cap). It recommends the largest context with projected peak ≤ cap − 4 GiB.
 Then it runs a 16k prompt with the cache on, to check the projection and the cache hit. Time:
@@ -163,12 +177,17 @@ about 90k tokens ÷ prefill rate. Qwen 27B at ~70 tok/s needs ~25 min; Inkling-2
 needs ~8 min. Do not shorten the 64k point: below ~16k, slopes read up to 2× too high (see
 gotchas). `--quick` (4k, 16k) is only for a smoke test. Then decide:
 
+- If bench.py prints "the weights fill N% of the cap", do not trust the line. Free RAM can stop a
+  cached turn before the cap does. Run `--confirm` at the recommended context. If it says
+  `NOT CONFIRMED`, try 8k to 16k less until it says `CONFIRMED`. On 128 GB with Flash-Next 4-bit,
+  the line said 120k, and 80k passed `--confirm`.
 - `recommended_context` ≥ 128k, or near the slot's target: set it. Done.
 - The line is a little cautious: memory growth flattens at long range. If the user wants more than
   the recommendation, measure the larger context directly. It costs one cold prefill of that size
   (Qwen 27B at 128k on an M3 Pro: ~37 min):
-  `python3 $S/bench.py --home ~/local-llm --key KEY --confirm 131072`. `CONFIRMED` means the peak plus the
-  full cache RAM stays at least 2 GiB under the cap. Use that value.
+  `python3 $S/bench.py --home ~/local-llm --key KEY --confirm 131072`. `CONFIRMED` means two things. The peak plus the
+  full cache RAM stays at least 2 GiB under the cap. A cached turn 2 at that size also works. Use
+  that value.
 - Short of 128k with 16-bit KV: try `--server-args "--kv-bits 8"`. It is measured for Qwen3.8-27B
   (about a third less memory per token in long runs; the cache still hits). For other families it is unmeasured, so keep 8-bit only if
   the cache check passes and the answers in step 7 are right.
@@ -176,7 +195,7 @@ gotchas). `--quick` (4k, 16k) is only for a smoke test. Then decide:
 - `watchdog_tripped`: the estimate was far off. Re-run with a smaller `--tokens`, or step down one
   build.
 
-If you changed a model's server args (for example to 8-bit KV), delete its older prompt-cache
+If you changed a model's server args (for example to 8-bit KV) or its weights, delete its older prompt-cache
 folder in `~/local-llm/cache/apc/` (see gotchas). Apply the results, then regenerate pi's provider:
 
 ```bash
@@ -229,11 +248,12 @@ there.
 - `scripts/hf_candidates.py`: live search of MLX builds, with exact sizes and quant.
 - `scripts/pick_models.py`: fit rule → choice per slot; `--ram-gib` simulates other Macs.
 - `scripts/download.sh`, `scripts/verify_download.py`: download, check sizes, repair.
+- `scripts/fix_folded_norms.py`: find and fix Flash-Next builds that store `1 + w` norms.
 - `scripts/install_runtime.sh`: venv and launcher scripts into LLM_HOME.
 - `scripts/llm_config.py`: `init`, `set`, `detect-thinking`, `pi-models`, `show`.
 - `scripts/llm-server.sh`: `start KEY [args]`, `stop`, `status` (installed into LLM_HOME/bin).
 - `scripts/pi-local.sh`: the launcher (installed into LLM_HOME/bin).
-- `scripts/bench.py`: memory slope, context, speeds, cache check.
+- `scripts/bench.py`: sanity question, memory slope, context, speeds, cache check. `--confirm` adds a cached turn 2.
 - `scripts/menu_test.sh`: end-to-end launcher test in a pseudo-terminal.
 - `scripts/gpu_limit.sh`: LaunchDaemon plist plus the sudo lines to print.
 - `assets/candidates.json`: ranked builds per slot and per-family settings (dated).
