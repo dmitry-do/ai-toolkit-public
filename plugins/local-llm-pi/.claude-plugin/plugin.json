@@ -1,6 +1,6 @@
 {
   "name": "local-llm-pi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds your Mac can hold, locally under the pi coding agent, tuned from measurements on that Mac.",
   "author": {
     "name": "dmitry-do"

@@ -26,7 +26,13 @@ usage.prompt_tokens_details.cached_tokens should cover almost all of turn 1 (PAS
 --confirm N skips phase A and runs phase B at N tokens: a direct measurement for a context above
 the recommendation (long-range growth flattens, so the line overshoots a little; Qwen3.8-27B
 8-bit KV on 36 GB: line says 96k, direct runs allow ~128k). N is confirmed if the measured peak
-plus the full cache RAM stays at least 2 GiB under the cap. It costs one cold prefill of N tokens.
+plus the full cache RAM stays at least 2 GiB under the cap, and a cached turn 2 at N tokens works.
+The turn 2 matters when the weights fill most of the cap: mlx-vlm sizes the prompt-cache budget
+from free RAM, and on 128 GB with 104 GiB of weights, turn 2 failed above ~90k (APCAdmissionError)
+while the line said 120k. It costs one cold prefill of N tokens.
+
+Before any measurement, a sanity check asks "What is 17 times 3?" at temperature 0. A build that
+loads but writes noise (folded norms, a stale prompt cache) stops the run there, with exit code 4.
 
 A watchdog samples the footprint every second and stops the server above the cap, so a test
 that is too large does not push the Mac into swap. Python 3.9 standard library only.
@@ -79,7 +85,9 @@ def filler(n_words: int, rng: random.Random) -> str:
     lines, i = [], 0
     while n_words > 0:
         k = min(12, n_words)
-        lines.append("%d. %s." % (i, " ".join(rng.choice(WORDS) for _ in range(k))))
+        # Fixed-width numbers: with "%d", long prompts had longer numbers than the short calibration
+        # prompt, and a "98304-token" prompt came out at 104906 tokens.
+        lines.append("%05d. %s." % (i, " ".join(rng.choice(WORDS) for _ in range(k))))
         n_words -= k
         i += 1
     return "\n".join(lines)
@@ -91,7 +99,7 @@ def chat(port: int, body: dict, timeout: float) -> dict:
     req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
                                  data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     t0 = time.time()
-    ttft, usage, text = None, None, []
+    ttft, usage, text, reasoning = None, None, [], []
     with urllib.request.urlopen(req, timeout=timeout) as r:
         for raw in r:
             line = raw.decode("utf-8", "replace").strip()
@@ -104,6 +112,9 @@ def chat(port: int, body: dict, timeout: float) -> dict:
                 ev = json.loads(data)
             except ValueError:
                 continue
+            if ev.get("error"):
+                err = ev["error"]
+                raise RuntimeError(err.get("message", str(err)) if isinstance(err, dict) else str(err))
             for ch in ev.get("choices") or []:
                 d = ch.get("delta") or {}
                 piece = d.get("content") or d.get("reasoning_content") or d.get("reasoning")
@@ -112,9 +123,12 @@ def chat(port: int, body: dict, timeout: float) -> dict:
                         ttft = time.time() - t0
                     if d.get("content"):
                         text.append(d["content"])
+                    else:
+                        reasoning.append(piece)
             if ev.get("usage"):
                 usage = ev["usage"]
-    return {"ttft": ttft or (time.time() - t0), "total": time.time() - t0, "usage": usage or {}, "text": "".join(text)}
+    return {"ttft": ttft or (time.time() - t0), "total": time.time() - t0, "usage": usage or {},
+            "text": "".join(text), "reasoning": "".join(reasoning)}
 
 
 class Watchdog(threading.Thread):
@@ -157,12 +171,31 @@ def measure(port: int, pid: int, base: dict, msgs: list, dog: Watchdog) -> tuple
     _, peak = footprint(pid)
     pt = r["usage"].get("prompt_tokens", 0)
     ct = r["usage"].get("completion_tokens", 0)
+    if not pt:
+        raise RuntimeError("no prompt tokens processed: the server rejected the request (see logs/mlx-vlm.log)")
     dec = (ct - 1) / (r["total"] - r["ttft"]) if ct > 1 and r["total"] > r["ttft"] else None
     p = {"tokens": pt, "peak_gib": round(peak / GIB, 2), "prefill_tok_s": round(pt / r["ttft"], 1),
          "decode_tok_s": round(dec, 1) if dec else None, "ttft_s": round(r["ttft"], 1)}
-    print("peak %.2f GiB, prefill %.0f tok/s (%.0f s), decode %s tok/s" % (
-        p["peak_gib"], p["prefill_tok_s"], r["ttft"], p["decode_tok_s"]))
+    print("%d tokens, peak %.2f GiB, prefill %.0f tok/s (%.0f s), decode %s tok/s" % (
+        pt, p["peak_gib"], p["prefill_tok_s"], r["ttft"], p["decode_tok_s"]))
     return p, r
+
+
+def sanity(port: int, base: dict) -> bool:
+    """A model that loads can still write noise. Catch it before minutes of benchmarks."""
+    msgs = [{"role": "user", "content": "What is 17 times 3? Reply with the number only."}]
+    try:
+        r = chat(port, dict(base, max_tokens=256, reasoning_effort="none", messages=msgs), 600)
+    except Exception as e:
+        print("sanity check: request failed: %s" % e)
+        return False
+    ok = "51" in r["text"] + r["reasoning"]
+    print("sanity check: 17 x 3 -> %r: %s" % ((r["text"] or r["reasoning"]).strip()[:60], "PASS" if ok else "FAIL"))
+    if not ok:
+        print("  The model loads but does not answer. For qwen4_exp, run fix_folded_norms.py on the model\n"
+              "  folder. After any fix to the weights, delete the model's folder in LLM_HOME/cache/apc.\n"
+              "  Otherwise try the next build. See references/gotchas.md.")
+    return ok
 
 
 def main() -> int:
@@ -206,6 +239,11 @@ def main() -> int:
     res["idle_gib"] = round(idle / GIB, 2)
     print("%s: idle %.2f GiB, GPU cap %.1f GiB, budget %.1f GiB (prompt cache counted as %.1f GiB)" % (
         a.key, idle / GIB, cap, cap - HEADROOM, apc_gib))
+    if not sanity(port, base):
+        server(home, "stop")
+        res["sanity"] = False
+        _dump(a, res)
+        return 4
     cal_words = 1500
     r = chat(port, dict(base, max_tokens=1, messages=[{"role": "user", "content": "%08x\n%s" % (
         rng.getrandbits(32), filler(cal_words, rng))}]), 600)
@@ -251,6 +289,10 @@ def main() -> int:
         res["kb_per_token"], icpt, ctx // 1024, res["projected_peak_gib"], res["projected_peak_128k_gib"]))
     print("  cold prefill of %dk at %.0f tok/s: ~%.0f min -> token_queue_timeout %d s" % (
         ctx // 1024, rate, res["cold_prefill_min_at_context"], res["token_queue_timeout"]))
+    if res["idle_gib"] > 0.7 * cap:
+        res["confirm_needed"] = True
+        print("  the weights fill %.0f%% of the cap, so free RAM can limit cached turns before the cap does:\n"
+              "  run --confirm %d before you use this context" % (100 * res["idle_gib"] / cap, ctx))
 
     # ---- Phase B: prompt cache on (as pi runs it), long prompt, then turn 2.
     v = a.verify_tokens or (8000 if a.quick else 16000)
@@ -302,27 +344,52 @@ def confirm(a, home, conf, m, port, args, cap, apc_gib, base, rng, res) -> int:
     server(home, "stop")
     server(home, "start", a.key, args, apc=True)
     pid = read_pid(home)
+    if not sanity(port, base):
+        server(home, "stop")
+        res["sanity"] = False
+        _dump(a, res)
+        return 4
     r = chat(port, dict(base, max_tokens=1, messages=[{"role": "user", "content": "%08x\n%s" % (
         rng.getrandbits(32), filler(1500, rng))}]), 600)
     wpt = 1500 / max(1, r["usage"].get("prompt_tokens", 1500))
     dog = Watchdog(pid, cap)
     dog.start()
     print("confirm %s at %d tokens (prompt cache on; GPU cap %.1f GiB):\n  " % (a.key, a.confirm, cap), end="")
+    msgs = prompt_of(a.confirm, wpt, rng)
     try:
-        p, _ = measure(port, pid, base, prompt_of(a.confirm, wpt, rng), dog)
+        p, r1 = measure(port, pid, base, msgs, dog)
     except Exception as e:
         print("request failed: %s" % e)
-        p = None
+        p = r1 = None
+    cache_ok = False
+    if p and not dog.tripped:
+        # Turn 2 = turn 1 + answer + question, as pi sends it. It restores the cached prefix, which
+        # needs its own memory budget; at long context this is the request that fails first.
+        msgs2 = msgs + [{"role": "assistant", "content": r1["text"] or "OK."},
+                        {"role": "user", "content": "Thanks. Now give note 5's first word only."}]
+        try:
+            r2 = chat(port, dict(base, messages=msgs2), 4 * 3600)
+            cached = (r2["usage"].get("prompt_tokens_details") or {}).get("cached_tokens", 0)
+            cache_ok = cached >= 0.9 * p["tokens"]
+            print("  cached turn 2: reused %d of %d tokens -> %s" % (cached, p["tokens"], "PASS" if cache_ok else "FAIL"))
+        except Exception as e:
+            print("  cached turn 2 failed: %s" % e)
+        _, peak2 = footprint(pid)
+        p["peak_gib"] = max(p["peak_gib"], round(peak2 / GIB, 2))
     dog.stop = True
     if not a.keep:
         server(home, "stop")
-    ok = bool(p) and not dog.tripped and p["peak_gib"] + apc_gib <= cap - 2.0
-    res.update(confirm=dict(p or {}, apc_gib=round(apc_gib, 2), limit_gib=round(cap - 2.0, 2), ok=ok),
-               watchdog_tripped=dog.tripped)
+    fits = bool(p) and not dog.tripped and p["peak_gib"] + apc_gib <= cap - 2.0
+    ok = fits and cache_ok
+    res.update(confirm=dict(p or {}, apc_gib=round(apc_gib, 2), limit_gib=round(cap - 2.0, 2),
+                            cache_ok=cache_ok, ok=ok), watchdog_tripped=dog.tripped)
     if p:
         print("  peak %.2f GiB + cache %.1f GiB = %.1f GiB vs limit %.1f GiB -> %s" % (
             p["peak_gib"], apc_gib, p["peak_gib"] + apc_gib, cap - 2.0,
-            "CONFIRMED: context %dk is safe" % (a.confirm // 1024) if ok else "TOO BIG"))
+            "CONFIRMED: context %dk is safe" % (a.confirm // 1024) if ok
+            else ("TOO BIG" if not fits else "NOT CONFIRMED: the cached turn failed; try 8k-16k less")))
+    else:
+        print("  NOT CONFIRMED: the first request failed; try 8k-16k less")
     _dump(a, res)
     return 0 if ok else 1
 

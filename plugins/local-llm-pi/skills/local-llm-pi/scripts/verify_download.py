@@ -6,7 +6,9 @@
 `hf download` has exited 0 while leaving shards as 0-byte files, so the size reported by the HF
 tree API is the only check worth trusting. Prints one line per missing or wrong-size file and
 exits 1 if there is any; with --list-bad prints only the bad paths (for re-downloading them).
-Python 3.9 standard library only.
+If a local file has a `.orig` copy (fix_folded_norms.py keeps the original index that way), the
+copy is compared instead. So a re-run of download.sh does not fetch the index again and undo
+the fix. Python 3.9 standard library only.
 """
 from __future__ import annotations
 
@@ -29,6 +31,8 @@ def main() -> int:
         path, size = f["path"], f.get("size", 0)
         total += size
         p = os.path.join(local, path)
+        if os.path.isfile(p + ".orig"):
+            p += ".orig"
         have = os.path.getsize(p) if os.path.isfile(p) else None
         if have != size:
             bad.append(path)

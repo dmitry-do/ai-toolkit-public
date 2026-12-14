@@ -24,15 +24,19 @@ pi -> pi-local.sh (menu, session tracking) -> llm-server.sh -> mlx_vlm.server :8
   loaded model and that the server stops after the last one.
 - **Lessons built in.** It works around 0-byte shards from `hf download`, mlx-vlm's prompt cache
   being off by default, its 600 s token timeout during long prefills, its missing top-k default,
-  and buffer-pool growth. See `skills/local-llm-pi/references/gotchas.md`.
+  and buffer-pool growth. Some Flash-Next builds store their norms as `1 + w`. They load, but
+  they write noise, and the skill fixes them. It also sets a prompt-cache reserve that suits large
+  Macs. See `skills/local-llm-pi/references/gotchas.md`.
+- **A sanity question first.** Before the benchmarks, `bench.py` asks "What is 17 times 3?". A
+  build that loads but does not answer stops the run in a minute.
 - **No sudo by Claude.** Raising the GPU memory cap needs root. The skill writes the LaunchDaemon
   plist and prints the commands for you to run.
 
 | Mac | Qwen slot | Inkling slot |
 |---|---|---|
 | 36 GB | Qwen3.8-27B lean 4-bit, 96–128k (8-bit KV) | Inkling-2-Mini 4-bit, 112k |
-| 64 GB | Flash-Next 141B pruned (Niwaki) | Inkling-2-Mini 8-bit |
-| 128 GB | Flash-Next 4-bit | Inkling-2-Mini 8-bit |
+| 64 GB | Flash-Next 141B pruned (Niwaki) | Inkling-2-Mini mixed 4/8-bit |
+| 128 GB | Flash-Next 4-bit, 80k (norms fixed) | Inkling-2-Mini mixed 4/8-bit, 128k |
 | 256 GB | Flash-Next 8-bit | Inkling-2-Small |
 
 ## 📦 Install in Claude Code

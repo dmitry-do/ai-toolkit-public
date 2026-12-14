@@ -1,21 +1,21 @@
 {
   "updated": "2026-12-14",
-  "note": "Sizes are safetensors bytes from the HF tree API on the date above. Candidates are listed best first within each slot (a judgment: more bits beat fewer, full experts beat pruned at the same bits, pruned 4-bit beats full 2-bit; not benchmarked). Refresh sizes and look for new builds with hf_candidates.py before choosing.",
+  "note": "broken: the build does not load or does not work in this setup; pick_models.py skips it. folded_norms: the build needs fix_folded_norms.py. Sizes are safetensors bytes from the HF tree API on the date above. Candidates are listed best first within each slot (a judgment: more bits beat fewer, full experts beat pruned at the same bits, pruned 4-bit beats full 2-bit; not benchmarked). Refresh sizes and look for new builds with hf_candidates.py before choosing.",
   "slots": {
     "qwen": {
       "label": "Qwen",
       "min_context": 65536,
       "target_context": 131072,
       "candidates": [
-        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-8bit-MTP", "family": "qwen4_exp", "bytes": 202951794753, "quant": "8-bit", "vision": true},
-        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-6bit-MTP", "family": "qwen4_exp", "bytes": 158080738442, "quant": "6-bit", "vision": true},
-        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-4bit", "family": "qwen4_exp", "bytes": 111578339151, "quant": "4-bit", "vision": true, "note": "most downloaded plain MLX build"},
-        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-3bit-MTP", "family": "qwen4_exp", "bytes": 90774153499, "quant": "3-bit", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-8bit-MTP", "folded_norms": true, "family": "qwen4_exp", "bytes": 202951794753, "quant": "8-bit", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-6bit-MTP", "folded_norms": true, "family": "qwen4_exp", "bytes": 158080738442, "quant": "6-bit", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-4bit", "family": "qwen4_exp", "bytes": 111578339151, "quant": "4-bit", "vision": true, "folded_norms": true, "note": "most downloaded plain MLX build", "tested": "M5 Max 128 GB, 2026-12-14: after fix_folded_norms.py, tool calls, prompt cache, 80k context (cached turns fail above ~88k because free RAM runs out)"},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-3bit-MTP", "folded_norms": true, "family": "qwen4_exp", "bytes": 90774153499, "quant": "3-bit", "vision": true},
         {"repo": "sh0wie/Qwen3.8-Flash-Next-REAP-288-MLX-4bit", "family": "qwen4_exp", "bytes": 73491680482, "quant": "4-bit, REAP-pruned to 288 experts", "vision": true},
-        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-2bit-MTP", "family": "qwen4_exp", "bytes": 80069857701, "quant": "2-bit", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-2bit-MTP", "folded_norms": true, "family": "qwen4_exp", "bytes": 80069857701, "quant": "2-bit", "vision": true},
         {"repo": "neopolita/Niwaki-Qwen3.8-Flash-Next-141B-A6B-v4.0-mlx", "family": "qwen4_exp", "bytes": 44773746030, "quant": "mixed 3/4-bit, pruned to 141B", "vision": true},
         {"repo": "neopolita/Qwen3.8-Flash-Next-113B-A5B-Niwaki-3bit-mlx", "family": "qwen4_exp", "bytes": 42186453992, "quant": "mixed 3-bit, pruned to 113B", "vision": true},
-        {"repo": "neopolita/Qwen3.8-Flash-Next-99B-A5B-Niwaki-3bit-mlx", "family": "qwen4_exp", "bytes": 36649959859, "quant": "mixed 3-bit, pruned to 99B", "vision": true, "note": "smallest Flash-Next worth using; needs a 48 GB Mac and gives little context there"},
+        {"repo": "neopolita/Qwen3.8-Flash-Next-99B-A5B-Niwaki-3bit-mlx", "family": "qwen4_exp", "bytes": 36649959859, "quant": "mixed 3-bit, pruned to 99B", "vision": true, "broken": "mlx-vlm 502f350f rejects its 48 mlp.T weights (2026-12-14)"},
         {"repo": "lmstudio-community/Qwen3.8-27B-MLX-8bit", "family": "qwen3_5", "bytes": 29501218261, "quant": "8-bit", "vision": true},
         {"repo": "lmstudio-community/Qwen3.8-27B-MLX-6bit", "family": "qwen3_5", "bytes": 22777879765, "quant": "6-bit", "vision": true},
         {"repo": "lmstudio-community/Qwen3.8-27B-MLX-5bit", "family": "qwen3_5", "bytes": 19416210779, "quant": "5-bit", "vision": true},
@@ -31,9 +31,9 @@
         {"repo": "mlx-community/Inkling-2-Small-4bit", "family": "inkling2", "bytes": 380788964744, "quant": "4-bit", "vision": true},
         {"repo": "mlx-community/Inkling-2-Small-oQ4e", "family": "inkling2", "bytes": 341482955310, "quant": "mixed ~4-bit", "vision": true},
         {"repo": "Hygaard/Inkling-2-Small-oQ2e", "family": "inkling2", "bytes": 194715747050, "quant": "mixed ~2-bit", "vision": true, "note": "smallest Inkling-2-Small; needs a 256 GB Mac"},
-        {"repo": "ddalcu/Inkling-2-Mini-MLX-8bit", "family": "inkling2_loop", "bytes": 19720264989, "quant": "8-bit", "vision": true},
-        {"repo": "VisualInference/Inkling-2-Mini-MLX-4bit", "family": "inkling2_loop", "bytes": 16482734755, "quant": "mixed 4/8-bit (GPTQ)", "vision": true, "tested": "M3 Pro 36 GB, 2026-12-13: tool calls, prompt cache, 96k context; card reports 18/19 tool calls"},
-        {"repo": "mlx-community/Inkling-2-Mini-4bit", "family": "inkling2_loop", "bytes": 17308326283, "quant": "4-bit", "vision": true},
+        {"repo": "ddalcu/Inkling-2-Mini-MLX-8bit", "family": "inkling2_loop", "bytes": 19720264989, "quant": "8-bit", "vision": true, "broken": "model.language_model.* key names: mlx-vlm 502f350f and upstream main reject all 1559 weights (2026-12-14)"},
+        {"repo": "VisualInference/Inkling-2-Mini-MLX-4bit", "family": "inkling2_loop", "bytes": 16482734755, "quant": "mixed 4/8-bit (GPTQ)", "vision": true, "tested": "M3 Pro 36 GB, 2026-12-13: tool calls, prompt cache, 96k context; card reports 18/19 tool calls. M5 Max 128 GB, 2026-12-14: tool calls, prompt cache, 128k"},
+        {"repo": "mlx-community/Inkling-2-Mini-4bit", "family": "inkling2_loop", "bytes": 17308326283, "quant": "4-bit", "vision": true, "broken": "model.language_model.* key names, as in the ddalcu build (2026-12-14)"},
         {"repo": "VisualInference/Inkling-2-Mini-MLX-3bit", "family": "inkling2_loop", "bytes": 13425056841, "quant": "mixed 3/8-bit (GPTQ)", "vision": true, "note": "for 24 GB Macs"}
       ]
     }
@@ -43,14 +43,14 @@
       "display": "Qwen3.8-Flash-Next",
       "pi_name": "qwen3.8-flash-next",
       "kind": "MoE 177B (512 experts, 10 active), 48 layers, 12 full-attention, 2 KV heads x 256",
-      "kb_per_token": {"16": 50, "8": null},
-      "kb_per_token_measured": false,
+      "kb_per_token": {"16": 61, "8": null},
+      "kb_per_token_measured": true,
       "prefill_step": 512,
       "max_tokens": 32768,
       "sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0},
       "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
       "thinking_levels": ["low", "medium", "xhigh"],
-      "notes": "Sampling copied from the Qwen3.8 card; confirm on the Flash-Next card. KV estimate scaled from Qwen3.8-27B (130 KB/token at 16-bit) by full-attention size (24 vs 64 KB/token raw); measure it."
+      "notes": "Sampling matches the Flash-Next card (thinking and instruct modes). 16-bit KV measured on an M5 Max 128 GB: 60.4-60.7 KB/token (TensorFold 4-bit). Some builds store norms with 1 + w folded in (folded_norms): run fix_folded_norms.py on every qwen4_exp download."
     },
     "qwen3_5": {
       "display": "Qwen3.8-27B",

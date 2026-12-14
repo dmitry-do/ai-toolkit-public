@@ -40,6 +40,11 @@ start)
     vpy=$(jq -r '.venv_python' "$CONF")
     echo "llm-server: starting $KEY on :$PORT (${MODEL:t}; step $step${args:+; ${args[*]}}) ..." >&2
     print -r -- "=== $(date '+%F %T') start $KEY ${args[*]}" >> "$LOG"
+    # APC_MEMORY_RESERVE_GB: without it, mlx-vlm keeps 1/10 of the GPU working set free (12 GiB on a
+    # 120 GiB cap). Next to 104 GiB of weights, every cached turn then failed with APCAdmissionError.
+    # llm_config.py init sets apc.reserve_gb to min(4, cap/10).
+    apc_reserve=$(jq -r '.apc.reserve_gb // empty' "$CONF")
+    [[ -n "$apc_reserve" && -z "$APC_MEMORY_RESERVE_GB" ]] && export APC_MEMORY_RESERVE_GB=$apc_reserve
     # MLX_CACHE_LIMIT_GB: buffer-pool cap (mlx_vlm_server.py). APC_*: prompt cache, off by default
     # in mlx-vlm; the disk cap is per model+settings folder under APC_DISK_PATH. MLX_VLM_TOKEN_QUEUE_TIMEOUT: a cold long prefill sends no token for many minutes.
     MLX_CACHE_LIMIT_GB=$(jq -r '.mlx_cache_gb // 2' "$CONF") \
@@ -55,6 +60,12 @@ start)
   [[ -t 2 ]] && echo -n "llm-server: loading $KEY" >&2
   for i in {1..600}; do
     ready && { [[ -t 2 ]] && echo >&2; exit 0 }
+    # A model that fails to load leaves the server up and healthy, with the error in preload_failures.
+    err=$(health | jq -r '(.preload_failures // {}) | to_entries[0].value.error // empty' 2>/dev/null)
+    if [[ -n "$err" ]]; then
+      echo "\nllm-server: the model did not load: ${err[1,400]}" >&2
+      "$0" stop; exit 1
+    fi
     if [[ -n "$(pid)" ]] && ! kill -0 "$(pid)" 2>/dev/null; then
       echo "\nllm-server: server exited while loading; last log lines:" >&2; tail -5 "$LOG" >&2; exit 1
     fi

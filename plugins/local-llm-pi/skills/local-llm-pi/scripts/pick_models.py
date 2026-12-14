@@ -15,6 +15,9 @@ Choice: the first candidate (list order = quality order) that reaches 3/4 of the
 reaches the minimum (64k). 8-bit KV is used only where the family
 has a measured 8-bit figure and 16-bit KV falls short of the target.
 These are starting numbers; the skill measures the real peak on the Mac and sets the context.
+Candidates marked `broken` in candidates.json are listed but never chosen. A choice marked
+`folded_norms` needs fix_folded_norms.py after the download. If the weights fill more than 70% of
+the cap, free RAM can limit cached turns before the cap does, and bench.py --confirm decides.
 
 GPU cap: --cap-gib, else the proposed cap in hw.json (RAM minus a reserve, needs the LaunchDaemon),
 unless --current-cap, which uses wired_limit_mb or MLX's recommended working set (or 70% of RAM).
@@ -125,13 +128,15 @@ def main() -> int:
         for c in s["candidates"]:
             fam = data["families"][c["family"]]
             ev = evaluate(c, fam, cap, s["target_context"])
-            rows.append(dict(c, **ev, display=fam["display"], fits=ev["context"] >= s["min_context"],
-                             reaches_target=ev["context"] >= GOOD_ENOUGH * s["target_context"]))
+            ok = not c.get("broken")
+            rows.append(dict(c, **ev, display=fam["display"], fits=ok and ev["context"] >= s["min_context"],
+                             reaches_target=ok and ev["context"] >= GOOD_ENOUGH * s["target_context"]))
         chosen = next((r for r in rows if r["reaches_target"]), None) or next((r for r in rows if r["fits"]), None)
         print("\n%s slot (min %dk, target %dk):" % (s["label"], s["min_context"] // 1024, s["target_context"] // 1024))
         for r in rows:
             mark = "->" if r is chosen else ("  " if r["fits"] else " x")
-            ctx = "%4dk kv%-2d peak~%5.1f" % (r["context"] // 1024, r["kv_bits"], r["est_peak_gib"] or 0) if r["fits"] else "does not fit"
+            ctx = "%4dk kv%-2d peak~%5.1f" % (r["context"] // 1024, r["kv_bits"], r["est_peak_gib"] or 0) if r["fits"] else (
+                "broken: " + r["broken"][:50] if r.get("broken") else "does not fit")
             print(" %s %-58s %7.1f GiB  %-30s %s" % (mark, r["repo"], r["weights_gib"], r["quant"][:30], ctx))
         if chosen is None:
             near = max(rows, key=lambda r: r["context"])
@@ -143,6 +148,11 @@ def main() -> int:
                 print("    nothing fits this slot, even with 0 context")
         else:
             total_bytes += chosen["bytes"]
+            if chosen.get("folded_norms"):
+                print("    %s stores folded norms: run fix_folded_norms.py on it after the download" % chosen["repo"])
+            if chosen["weights_gib"] > 0.7 * cap:
+                print("    its weights fill %.0f%% of the cap: cached turns can fail below %dk (free RAM runs out);"
+                      " bench.py --confirm decides" % (100 * chosen["weights_gib"] / cap, chosen["context"] // 1024))
         result["slots"][slot] = {"chosen": chosen, "options": [r for r in rows if r["fits"]]}
 
     n_models = sum(1 for v in result["slots"].values() if v["chosen"])

@@ -66,6 +66,9 @@ def cmd_init(a) -> int:
     conf.setdefault("mlx_cache_gb", 2)
     conf.setdefault("token_queue_timeout", 3600)
     conf.setdefault("apc", {"mem_gb": 2, "disk_gb": 20})
+    # mlx-vlm's own default reserve is 1/10 of the GPU working set. That is 3 GiB on 36 GB (the
+    # tested setup), but 12 GiB on 128 GB, where it blocked every cached turn of a 104 GiB model.
+    conf["apc"].setdefault("reserve_gb", round(min(4.0, float(pick.get("cap_gib") or 40) / 10), 1))
     conf["venv_python"] = os.path.join(home, ".venv-vlm", "bin", "python")
     conf["pi_bin"] = shutil.which("pi") or "pi"
     conf.setdefault("models", {})
