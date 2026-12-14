@@ -1,0 +1,42 @@
+#!/bin/zsh
+# Write a LaunchDaemon plist that sets iogpu.wired_limit_mb at every boot, and print the sudo
+# commands that install it. This script never runs sudo itself: the user runs the printed lines
+# (in Claude Code: type `! ` before each one).
+#   gpu_limit.sh MB [OUT_DIR]      e.g. gpu_limit.sh 30720   (36 GB Mac: RAM minus 6 GiB)
+# The plist goes to OUT_DIR (default: current folder) as com.local.iogpu-wired-limit.plist.
+# Undo: sudo launchctl bootout system/com.local.iogpu-wired-limit; sudo rm the plist;
+#       sudo sysctl iogpu.wired_limit_mb=0 (0 = macOS default).
+emulate -L zsh
+MB="$1"; OUT="${2:-.}"
+[[ "$MB" == <-> ]] || { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 }
+ram_mb=$(( $(sysctl -n hw.memsize) / 1048576 ))
+(( MB < ram_mb - 4096 )) || { echo "gpu_limit: $MB MB leaves under 4 GiB of $ram_mb MB for macOS; refusing" >&2; exit 1 }
+P="$OUT/com.local.iogpu-wired-limit.plist"
+cat > "$P" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.local.iogpu-wired-limit</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/sbin/sysctl</string>
+        <string>iogpu.wired_limit_mb=$MB</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+EOF
+plutil -lint "$P" >/dev/null || { echo "gpu_limit: plist failed plutil -lint" >&2; exit 1 }
+cat <<EOF
+Wrote ${P:A}. Run these (each asks for your password):
+
+  sudo sysctl iogpu.wired_limit_mb=$MB
+  sudo install -m 644 -o root -g wheel ${(q)P:A} /Library/LaunchDaemons/
+  sudo launchctl bootstrap system /Library/LaunchDaemons/com.local.iogpu-wired-limit.plist
+
+The first line applies the limit now; the other two make it survive a reboot.
+Check: sysctl iogpu.wired_limit_mb   (should print $MB)
+EOF

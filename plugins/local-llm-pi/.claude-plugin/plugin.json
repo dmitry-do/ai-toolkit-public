@@ -1,0 +1,12 @@
+{
+  "name": "local-llm-pi",
+  "version": "0.1.0",
+  "description": "Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds your Mac can hold, locally under the pi coding agent, tuned from measurements on that Mac.",
+  "author": {
+    "name": "dmitry-do"
+  },
+  "homepage": "https://github.com/dmitry-do/ai-toolkit-public",
+  "repository": "https://github.com/dmitry-do/ai-toolkit-public",
+  "license": "MIT",
+  "keywords": ["local-llm", "mlx", "mlx-vlm", "pi", "qwen", "inkling", "apple-silicon", "macos"]
+}

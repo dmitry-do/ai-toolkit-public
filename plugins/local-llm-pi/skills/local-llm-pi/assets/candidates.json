@@ -1,0 +1,95 @@
+{
+  "updated": "2026-12-14",
+  "note": "Sizes are safetensors bytes from the HF tree API on the date above. Candidates are listed best first within each slot (a judgment: more bits beat fewer, full experts beat pruned at the same bits, pruned 4-bit beats full 2-bit; not benchmarked). Refresh sizes and look for new builds with hf_candidates.py before choosing.",
+  "slots": {
+    "qwen": {
+      "label": "Qwen",
+      "min_context": 65536,
+      "target_context": 131072,
+      "candidates": [
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-8bit-MTP", "family": "qwen4_exp", "bytes": 202951794753, "quant": "8-bit", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-6bit-MTP", "family": "qwen4_exp", "bytes": 158080738442, "quant": "6-bit", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-4bit", "family": "qwen4_exp", "bytes": 111578339151, "quant": "4-bit", "vision": true, "note": "most downloaded plain MLX build"},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-3bit-MTP", "family": "qwen4_exp", "bytes": 90774153499, "quant": "3-bit", "vision": true},
+        {"repo": "sh0wie/Qwen3.8-Flash-Next-REAP-288-MLX-4bit", "family": "qwen4_exp", "bytes": 73491680482, "quant": "4-bit, REAP-pruned to 288 experts", "vision": true},
+        {"repo": "TensorFold/Qwen3.8-Flash-Next-MLX-2bit-MTP", "family": "qwen4_exp", "bytes": 80069857701, "quant": "2-bit", "vision": true},
+        {"repo": "neopolita/Niwaki-Qwen3.8-Flash-Next-141B-A6B-v4.0-mlx", "family": "qwen4_exp", "bytes": 44773746030, "quant": "mixed 3/4-bit, pruned to 141B", "vision": true},
+        {"repo": "neopolita/Qwen3.8-Flash-Next-113B-A5B-Niwaki-3bit-mlx", "family": "qwen4_exp", "bytes": 42186453992, "quant": "mixed 3-bit, pruned to 113B", "vision": true},
+        {"repo": "neopolita/Qwen3.8-Flash-Next-99B-A5B-Niwaki-3bit-mlx", "family": "qwen4_exp", "bytes": 36649959859, "quant": "mixed 3-bit, pruned to 99B", "vision": true, "note": "smallest Flash-Next worth using; needs a 48 GB Mac and gives little context there"},
+        {"repo": "lmstudio-community/Qwen3.8-27B-MLX-8bit", "family": "qwen3_5", "bytes": 29501218261, "quant": "8-bit", "vision": true},
+        {"repo": "lmstudio-community/Qwen3.8-27B-MLX-6bit", "family": "qwen3_5", "bytes": 22777879765, "quant": "6-bit", "vision": true},
+        {"repo": "lmstudio-community/Qwen3.8-27B-MLX-5bit", "family": "qwen3_5", "bytes": 19416210779, "quant": "5-bit", "vision": true},
+        {"repo": "YoozLabs/Qwen3.8-27B-lean-4bit-mlx", "family": "qwen3_5", "bytes": 14045801261, "quant": "mixed 3/4/6-bit", "vision": false, "tested": "M3 Pro 36 GB, 2026-12-14: tool calls, prompt cache, 128k with 8-bit KV"},
+        {"repo": "mlx-community/Qwen3.8-27B-4bit", "family": "qwen3_5", "bytes": 16054541349, "quant": "4-bit", "vision": true}
+      ]
+    },
+    "inkling": {
+      "label": "Inkling",
+      "min_context": 65536,
+      "target_context": 131072,
+      "candidates": [
+        {"repo": "mlx-community/Inkling-2-Small-4bit", "family": "inkling2", "bytes": 380788964744, "quant": "4-bit", "vision": true},
+        {"repo": "mlx-community/Inkling-2-Small-oQ4e", "family": "inkling2", "bytes": 341482955310, "quant": "mixed ~4-bit", "vision": true},
+        {"repo": "Hygaard/Inkling-2-Small-oQ2e", "family": "inkling2", "bytes": 194715747050, "quant": "mixed ~2-bit", "vision": true, "note": "smallest Inkling-2-Small; needs a 256 GB Mac"},
+        {"repo": "ddalcu/Inkling-2-Mini-MLX-8bit", "family": "inkling2_loop", "bytes": 19720264989, "quant": "8-bit", "vision": true},
+        {"repo": "VisualInference/Inkling-2-Mini-MLX-4bit", "family": "inkling2_loop", "bytes": 16482734755, "quant": "mixed 4/8-bit (GPTQ)", "vision": true, "tested": "M3 Pro 36 GB, 2026-12-13: tool calls, prompt cache, 96k context; card reports 18/19 tool calls"},
+        {"repo": "mlx-community/Inkling-2-Mini-4bit", "family": "inkling2_loop", "bytes": 17308326283, "quant": "4-bit", "vision": true},
+        {"repo": "VisualInference/Inkling-2-Mini-MLX-3bit", "family": "inkling2_loop", "bytes": 13425056841, "quant": "mixed 3/8-bit (GPTQ)", "vision": true, "note": "for 24 GB Macs"}
+      ]
+    }
+  },
+  "families": {
+    "qwen4_exp": {
+      "display": "Qwen3.8-Flash-Next",
+      "pi_name": "qwen3.8-flash-next",
+      "kind": "MoE 177B (512 experts, 10 active), 48 layers, 12 full-attention, 2 KV heads x 256",
+      "kb_per_token": {"16": 50, "8": null},
+      "kb_per_token_measured": false,
+      "prefill_step": 512,
+      "max_tokens": 32768,
+      "sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0},
+      "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
+      "thinking_levels": ["low", "medium", "xhigh"],
+      "notes": "Sampling copied from the Qwen3.8 card; confirm on the Flash-Next card. KV estimate scaled from Qwen3.8-27B (130 KB/token at 16-bit) by full-attention size (24 vs 64 KB/token raw); measure it."
+    },
+    "qwen3_5": {
+      "display": "Qwen3.8-27B",
+      "pi_name": "qwen3.8-27b",
+      "kind": "dense 27B, 64 layers, 16 full-attention, 4 KV heads x 256",
+      "kb_per_token": {"16": 130, "8": 86},
+      "kb_per_token_measured": true,
+      "prefill_step": 512,
+      "max_tokens": 32768,
+      "sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0},
+      "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
+      "thinking_levels": ["low", "medium", "xhigh"],
+      "notes": "bench.py on M3 Pro 36 GB (cache off, 8k->64k): 86 KB/token with --kv-bits 8. 16-bit figure scaled by the 99/65 ratio of older single-run measurements. Prompt cache works with 8-bit KV."
+    },
+    "inkling2_loop": {
+      "display": "Inkling-2-Mini",
+      "pi_name": "inkling-2-mini",
+      "kind": "looped MoE, 24 layers, 4 with a full KV cache, 20 with a 1024-token window",
+      "kb_per_token": {"16": 61, "8": null},
+      "kb_per_token_measured": true,
+      "prefill_step": 256,
+      "max_tokens": 16384,
+      "sampling": {"temperature": 1.0, "top_p": 1.0},
+      "sampling_off": null,
+      "thinking_levels": ["minimal", "low", "medium", "high", "xhigh"],
+      "notes": "bench.py on M3 Pro 36 GB (cache off, 8k->64k): 61 KB/token, intercept weights+2.1 GiB; 112k confirmed at 25.6 GiB. --kv-bits 8 untested."
+    },
+    "inkling2": {
+      "display": "Inkling-2-Small",
+      "pi_name": "inkling-2-small",
+      "kind": "MoE, 48 layers, 8 KV heads x 128",
+      "kb_per_token": {"16": 150, "8": null},
+      "kb_per_token_measured": false,
+      "prefill_step": 256,
+      "max_tokens": 16384,
+      "sampling": {"temperature": 1.0, "top_p": 1.0},
+      "sampling_off": null,
+      "thinking_levels": ["minimal", "low", "medium", "high", "xhigh"],
+      "notes": "Never run by this skill's author. KV figure is a cautious guess; measure it. Sampling assumed equal to Mini; check the card."
+    }
+  }
+}

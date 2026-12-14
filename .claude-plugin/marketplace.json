@@ -5,7 +5,7 @@
     "url": "https://github.com/dmitry-do"
   },
   "metadata": {
-    "description": "A curated public subset of Claude Code plugins: trip planning, audio transcription, meeting notes, a session-cost stamp, and a documentation deslopper, plus the audio-transcription eval harness.",
+    "description": "A curated public subset of Claude Code plugins: trip planning, audio transcription, meeting notes, a session-cost stamp, a documentation deslopper, and local LLMs for the pi agent, plus the audio-transcription eval harness.",
     "version": "0.1.0"
   },
   "plugins": [
@@ -48,6 +48,14 @@
       "version": "0.2.0",
       "category": "writing",
       "keywords": ["writing", "documentation", "editing", "accuracy", "readme"]
+    },
+    {
+      "name": "local-llm-pi",
+      "source": "./plugins/local-llm-pi",
+      "description": "Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds your Mac can hold, locally under the pi coding agent, tuned from measurements on that Mac.",
+      "version": "0.1.0",
+      "category": "developer-tools",
+      "keywords": ["local-llm", "mlx", "mlx-vlm", "pi", "qwen", "inkling", "apple-silicon", "macos"]
     }
   ]
 }

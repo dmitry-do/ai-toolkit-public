@@ -10,6 +10,7 @@ plugins skip it). Click any plugin below for its own README.
 | 🎙️ [`audio-transcription`](./audio-transcription) | `wav`/`mp3`/`m4a` → timestamped Markdown with Whisper (`mlx-whisper` on Apple Silicon, `openai-whisper` elsewhere). | Mine |
 | 📝 [`meeting-notes`](./meeting-notes) | Raw transcripts in `rec/` → readable meeting summaries, one isolated subagent per transcript. | Mine |
 | 🧾 [`session-cost-stamp`](./session-cost-stamp) | At session end, stamps worked-time, context %, and cost into the transcript as the session title (shows on `--resume`, persists in the file). Requires a statusLine that writes the stash. | Mine |
+| 🦙 [`local-llm-pi`](./local-llm-pi) | Local Qwen3.8 (Flash-Next or 27B) and Inkling 2 for the pi coding agent: picks builds that fit the Mac, serves them with mlx-vlm, tunes context from measurements, proves tool calls work. Claude Code on Apple Silicon only. | Mine |
 | 🧹 [`deslop`](./deslop) | Reworks a document in two passes on `claude-opus-4-8` — verify every claim against its source, then make the prose direct. Bundled agent pins the model; one isolated subagent per document. | Mine |
 
 ## 📦 Install

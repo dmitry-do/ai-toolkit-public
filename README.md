@@ -1,6 +1,6 @@
 # 🧰 ai-toolkit-public
 
-A curated public subset of my Claude Code plugins: trip planning, audio transcription, meeting notes, and a session-cost stamp — plus the eval harness behind the transcription work.
+A curated public subset of my Claude Code plugins: trip planning, audio transcription, meeting notes, a session-cost stamp, and local LLMs for the pi agent — plus the eval harness behind the transcription work.
 
 ## 📦 Install
 
@@ -12,7 +12,7 @@ Inside Claude Code:
 ```
 
 On claude.ai, the same plugins upload as zips in **Customize → Plugins → Upload a plugin**. Every
-plugin except `session-cost-stamp` works there:
+plugin except `session-cost-stamp` and `local-llm-pi` works there:
 
 ```
 scripts/package-plugin.sh <plugin-name>    # or --all; writes dist/<plugin-name>-<version>.zip
@@ -26,6 +26,7 @@ scripts/package-plugin.sh <plugin-name>    # or --all; writes dist/<plugin-name>
 | 🎙️ [`audio-transcription`](./plugins/audio-transcription) | Turns `wav`/`mp3`/`m4a` recordings into timestamped Markdown with Whisper. Uses `mlx-whisper` on Apple Silicon, `openai-whisper` everywhere else. | Mine |
 | 📝 [`meeting-notes`](./plugins/meeting-notes) | Cleans raw transcripts in `rec/` into meeting summaries you can actually read. | Mine |
 | 🧾 [`session-cost-stamp`](./plugins/session-cost-stamp) | At session end, stamps the session's worked-time, context %, and cost into the transcript as its title, so it shows on `--resume`. Needs a statusLine that writes the stash. | Mine |
+| 🦙 [`local-llm-pi`](./plugins/local-llm-pi) | Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds your Mac can hold under the pi coding agent, served by mlx-vlm and tuned from measurements on that Mac. Claude Code on Apple Silicon only. | Mine |
 
 Every plugin README opens the same way: **How it works** (a diagram of the moving parts), then a **Demo** of it running, then **How to use** (step by step, with the real input and the real output). [`plugins/`](./plugins) has the index.
 

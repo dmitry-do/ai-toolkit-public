@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # Plugins that only do anything inside Claude Code on the user's machine.
-LOCAL_ONLY="chop-chop session-cost-stamp"
+LOCAL_ONLY="chop-chop session-cost-stamp local-llm-pi"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -gt 0 ] || { echo "usage: package-plugin.sh <plugin-name>... | --all" >&2; exit 1; }
