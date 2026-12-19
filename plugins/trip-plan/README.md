@@ -16,8 +16,8 @@ Tokyo, asks what matters before the draft, then writes the 14-day itinerary as a
 
 ![How trip-plan works](https://raw.githubusercontent.com/dmitry-do/ai-toolkit-public/main/docs/assets/trip-plan-how-it-works.png)
 
-Four phases: create → review → deliver → revise. On a new trip they run in order, but each one
-works on its own, so the skill starts at the phase the request asks for.
+Three phases: create → review → deliver. On a new trip they run in order, but each one works on
+its own, so the skill starts at the phase the request asks for.
 
 - **Create** builds the itinerary in layers, since each layer limits the next: Fixed anchors first
   (timed tickets, trains, sunset, weekly closing days), then stops grouped by neighbourhood, ordered
@@ -29,9 +29,10 @@ works on its own, so the skill starts at the phase the request asks for.
 - **Deliver** locks the plan and gives you both artifacts. A feasibility check turns "this day looks
   tight" into a calculation. A privacy scan runs *inside* the build and refuses a file with a
   booking reference or a door code. It masks the value even in its own report.
-- **Revise** makes each new version from exact edits with `edit_plan.py`. It refuses an edit that
-  matches twice and reports any link that went missing. Markdown plans stay at 65,536 bytes or less,
-  the largest `.md` file Telegram opens.
+
+Each new version of a plan comes from exact edits with `edit_plan.py`. It refuses an edit that
+matches twice and reports any link that went missing. Markdown plans stay at 65,536 bytes or less,
+the largest `.md` file Telegram opens.
 
 ## 📱 What you get: Markdown, then an app
 
