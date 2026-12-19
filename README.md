@@ -1,18 +1,20 @@
 # 🧰 ai-toolkit-public
 
-A curated public subset of my Claude Code plugins: trip planning, audio transcription, meeting notes, a session-cost stamp, and local LLMs for the pi agent — plus the eval harness behind the transcription work.
+A public subset of my Claude Code plugins: trip planning, audio transcription, meeting notes, a
+session-cost stamp and local LLMs for the pi agent. The eval harness behind the transcription work
+is here too.
 
 ## 📦 Install
 
-Inside Claude Code:
+In Claude Code:
 
 ```
 /plugin marketplace add dmitry-do/ai-toolkit-public
 /plugin install <plugin-name>@ai-toolkit-public
 ```
 
-On claude.ai, the same plugins upload as zips in **Customize → Plugins → Upload a plugin**. Every
-plugin except `session-cost-stamp` and `local-llm-pi` works there:
+On claude.ai, all plugins work except `session-cost-stamp` and `local-llm-pi`. Build a zip and
+upload it in **Customize → Plugins → Upload a plugin**:
 
 ```
 scripts/package-plugin.sh <plugin-name>    # or --all; writes dist/<plugin-name>-<version>.zip
@@ -22,17 +24,26 @@ scripts/package-plugin.sh <plugin-name>    # or --all; writes dist/<plugin-name>
 
 | Plugin | What it does | Source |
 | --- | --- | --- |
-| 🗺️ [`trip-plan`](./plugins/trip-plan) | Plans a trip, reviews one you already have, then ships it as an editable Markdown plan, an offline HTML file, and an installable home-screen app. Refuses to build if booking codes or personal details are still in the file. | Mine |
-| 🎙️ [`audio-transcription`](./plugins/audio-transcription) | Turns `wav`/`mp3`/`m4a` recordings into timestamped Markdown with Whisper. Uses `mlx-whisper` on Apple Silicon, `openai-whisper` everywhere else. | Mine |
-| 📝 [`meeting-notes`](./plugins/meeting-notes) | Cleans raw transcripts in `rec/` into meeting summaries you can actually read. | Mine |
-| 🧾 [`session-cost-stamp`](./plugins/session-cost-stamp) | At session end, stamps the session's worked-time, context %, and cost into the transcript as its title, so it shows on `--resume`. Needs a statusLine that writes the stash. | Mine |
-| 🦙 [`local-llm-pi`](./plugins/local-llm-pi) | Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds your Mac can hold under the pi coding agent, served by mlx-vlm and tuned from measurements on that Mac. Claude Code on Apple Silicon only. | Mine |
+| 🗺️ [`trip-plan`](./plugins/trip-plan) | Plans a trip or reviews the one you have, then ships it as an editable Markdown plan, an offline HTML file and an installable home-screen app. Stops the build if the file still has booking codes or personal details. | Mine |
+| 🎙️ [`audio-transcription`](./plugins/audio-transcription) | Turns `wav`/`mp3`/`m4a` recordings into timestamped Markdown with Whisper: `mlx-whisper` on Apple Silicon, `openai-whisper` elsewhere. | Mine |
+| 📝 [`meeting-notes`](./plugins/meeting-notes) | Turns raw transcripts in `rec/` into meeting summaries that are easy to read. | Mine |
+| 🧾 [`session-cost-stamp`](./plugins/session-cost-stamp) | At session end, writes worked time, context % and cost into the transcript as the session title, so you see them on `--resume`. Needs a statusLine that writes the stash. | Mine |
+| 🦙 [`local-llm-pi`](./plugins/local-llm-pi) | Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds that fit your Mac under the pi coding agent. Served by mlx-vlm, tuned from measurements on that Mac. Claude Code on Apple Silicon only. | Mine |
 
-Every plugin README opens the same way: **How it works** (a diagram of the moving parts), then a **Demo** of it running, then **How to use** (step by step, with the real input and the real output). [`plugins/`](./plugins) has the index.
+Each plugin README has the same order: **How it works** (a diagram of the moving parts), then a
+**Demo** of it running, then **How to use** (step by step, with real input and real output). The
+index is in [`plugins/`](./plugins).
 
 ## 🧪 Evals
 
-[`evals/`](./evals) holds the speed-vs-quality harness for `audio-transcription`, with reproducible WER numbers and a public-domain LibriVox *War & Peace* fixture, plus a behavioral trigger-rate harness for the skills (does the right phrasing fire them, do near-misses hold). See [`evals/README.md`](./evals/README.md).
+[`evals/`](./evals) has two harnesses:
+
+- Speed vs quality for `audio-transcription`: reproducible WER numbers on a public-domain LibriVox
+  *War & Peace* fixture
+- Behavioral trigger rate for the skills: the right phrasing should fire a skill, a near-miss
+  should not
+
+Details in [`evals/README.md`](./evals/README.md).
 
 ## 📜 License
 

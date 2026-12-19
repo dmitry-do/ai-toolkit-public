@@ -1,34 +1,35 @@
 # Evals
 
-Two axes live here:
+Two kinds of evals:
 
-- **Accuracy** (the bulk of this README): WER harnesses measuring the `audio-transcription`
-  plugin for **speed vs. quality** against known ground-truth text, so transcription methods
-  compare objectively.
-- **Behavior**: `behavioral/` is an automated trigger-rate harness for the marketplace's
-  skills — does the right phrasing fire the skill, do near-misses hold (see
-  `behavioral/README.md`). Alongside it, `audio-transcription/`, `meeting-notes/`, and
-  `trip-plan/` each hold a manual `EVALS.md` with richer behavior scenarios (backend choice,
-  refusals, isolation, sequencing, privacy gating).
+- **Accuracy** (most of this README): WER harnesses that measure **speed vs quality** of the
+  `audio-transcription` plugin against known ground-truth text, so you can compare transcription
+  methods objectively.
+- **Behavior**: `behavioral/` is an automated trigger-rate harness for the marketplace skills: Does
+  the right phrasing fire the skill, does a near-miss not (see `behavioral/README.md`). Next to it,
+  `audio-transcription/`, `meeting-notes/` and `trip-plan/` each have a manual `EVALS.md` with more
+  detailed behavior scenarios (backend choice, refusals, isolation, sequencing, privacy gating).
 
-The accuracy harness has two fixture sets: the War & Peace audiobook chapter below, and
-`librispeech/` — chapter-level LibriSpeech test-clean/test-other fixtures plus the
-Hugging Face `librispeech_asr_dummy` smoke set (see `librispeech/run_librispeech.py`
-and `librispeech/results.md`).
+The accuracy harness has two fixture sets:
+
+- The War & Peace audiobook chapter below
+- `librispeech/`: chapter-level LibriSpeech test-clean/test-other fixtures and the Hugging Face
+  `librispeech_asr_dummy` smoke set (see `librispeech/run_librispeech.py` and
+  `librispeech/results.md`)
 
 ## Fixture (public domain)
 
-*War and Peace*, Vol 1, Part 1, Chapter 1 — **Nathan Haskell Dole** translation
-(Tolstoy d. 1910, Dole d. 1935; public domain).
+*War and Peace*, Vol 1, Part 1, Chapter 1, **Nathan Haskell Dole** translation
+(Tolstoy d. 1910, Dole d. 1935, public domain).
 
 - Audio: LibriVox recording, "War and Peace Vol. 1 (Dole Translation)", section 01
   ("Vol 1 Part 1 Ch 1"), 862s / ~14.4 min.
   <https://librivox.org/war-and-peace-vol-1-1805-1806-by-leo-tolstoy/>
-- Reference text: `warandpeace/reference/source_pages_1-11.md` — proofread canonical text of
-  the Dole edition (OCR of the 1889 Crowell scan, hand-corrected against page images).
+- Reference text: `warandpeace/reference/source_pages_1-11.md`, the proofread canonical text of
+  the Dole edition (OCR of the 1889 Crowell scan, corrected by hand against page images).
   OCR origin: <https://archive.org/details/warandpeace01dolegoog>
-  **Note:** Project Gutenberg's *War and Peace* is the **Maude** translation, not Dole —
-  do not use it as the reference (different wording → meaningless WER).
+  ⚠️ Project Gutenberg's *War and Peace* is the **Maude** translation, not Dole. Do NOT use it as
+  the reference: Different wording → meaningless WER.
 
 ## Layout
 
@@ -62,7 +63,7 @@ ffmpeg -y -i warandpeace/audio/wap_v1_p1_ch1.mp3 -ss 32.0 -to 855.0 \
     -c:a libmp3lame -q:a 2 warandpeace/audio/wap_v1_p1_ch1_aligned.mp3
 
 # 3b. Run an experiment (everything after `--` is forwarded to transcribe_audio.py)
-# (conditioning is off by default now — pass --condition-previous to re-enable it)
+# (conditioning is off by default now, pass --condition-previous to turn it back on)
 python3 run.py --label turbo --audio warandpeace/audio/wap_v1_p1_ch1_aligned.mp3 \
     --ref warandpeace/reference/wap_v1_p1_ch1.txt -- --language en
 
@@ -72,23 +73,24 @@ python3 score.py --ref warandpeace/reference/wap_v1_p1_ch1.txt --hyp warandpeace
 
 ## Caveats when reading WER
 
-Reported WER slightly overstates raw ASR error because the narrator speaks framing absent from
-the book text ("Vol 1 Part 1 1805 Chapter 1", "End of chapter 1") and reads French phrases. These
-affect all methods equally, so **relative** comparisons between configs are valid.
+Reported WER is a bit higher than the raw ASR error: The narrator reads framing that the book text
+doesn't have ("Vol 1 Part 1 1805 Chapter 1", "End of chapter 1"), and French phrases. This affects
+all methods the same way, so **relative** comparisons between configs are valid.
 
 ## Key findings
 
-See `results.md` for the full model × chunk-size sweep. Headlines:
+The full model × chunk-size sweep is in `results.md`. Main points:
 
-- **Best-accuracy model = large-v3, and it is now the default (2026-06-12).** Across LibriSpeech
-  clean/other chapters + this fixture (second pass on), large-v3 beats turbo **3.17% vs 3.33%**
-  weighted WER for ~2.3× wall time (still ~10× realtime). Turbo is the speed opt-in via
+- **Most accurate model: large-v3, the default since 12-Jun 2026.** On LibriSpeech clean/other
+  chapters + this fixture (second pass on), large-v3 beats turbo with **3.17% vs 3.33%** weighted
+  WER, for ~2.3× wall time (still ~10× realtime). For speed, opt in to turbo with
   `--mlx-model mlx-community/whisper-large-v3-turbo`.
-- **Chunk size: flat in the safe zone, cliff past it.** large-v3 is 3.8–4.3% for n=1–10 (chunks
-  ≥ ~82s) but **collapses to 15% at n=16 (51s chunks)** — that failure is *boundary deletion*
-  (~222 words lost), not a loop. Keep chunks comfortably above Whisper's 30s window; the
-  `--checkpoint-min-seconds 120` floor enforces this. Don't lower it below ~120s.
-- **The villain was `condition_on_previous_text=True`** — repetition-loop hallucinations
-  (single-shot large-v3 → 400% WER). Disabling it (now the default; re-enable with
-  `--condition-previous`) eliminates them, making even no-chunking single-shot clean (large-v3 4.0%).
-  Chunking is no longer needed to contain loops — only for incremental checkpoints.
+- **Chunk size: flat in the safe zone, a cliff past it.** large-v3 is 3.8-4.3% for n=1-10 (chunks
+  ≥ ~82s), but it **jumps to 15% at n=16 (51s chunks)**. That failure is *boundary deletion*
+  (~222 words lost), not a loop. Keep chunks well above Whisper's 30s window: The
+  `--checkpoint-min-seconds 120` floor makes sure of it. Don't lower it below ~120s.
+- **Main cause of loops: `condition_on_previous_text=True`.** It caused repetition-loop
+  hallucinations (single-shot large-v3 → 400% WER). With it off (the default now,
+  `--condition-previous` turns it back on), they're gone, and even single-shot with no chunking is
+  clean (large-v3 4.0%). Chunking is no longer needed to contain loops, only for incremental
+  checkpoints.

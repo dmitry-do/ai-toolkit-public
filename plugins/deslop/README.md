@@ -1,14 +1,14 @@
 # 🧹 deslop
 
-deslop reworks a document in two passes: it checks every claim against the source that document
-describes, then rewrites the prose to be direct. Accuracy comes first, because there's no point
-polishing a sentence that says the wrong thing. The rework runs on a bundled `claude-opus-4-8`
-subagent, one document at a time in isolation.
+deslop reworks a document in two passes: First it checks every claim against the source that the
+document describes, then it makes the prose direct. Accuracy goes first, since there's no point in
+polishing a sentence that says the wrong thing. The work runs on a bundled `claude-opus-4-8`
+subagent, one document at a time, each in isolation.
 
 ## 🎬 Demo
 
-A README checked against its skill: a wrong default corrected to what the code actually says, a
-made-up figure flagged and cut, and the teaser opening rewritten to lead with the subject.
+A README checked against its skill: a wrong default fixed to match the code, a made-up figure
+flagged and cut, and the teaser opening rewritten to start with the subject.
 
 ![deslop demo](https://raw.githubusercontent.com/dmitry-do/ai-toolkit-public/main/docs/assets/deslop-demo.png)
 
@@ -16,15 +16,15 @@ made-up figure flagged and cut, and the teaser opening rewritten to lead with th
 
 ![How deslop works](https://raw.githubusercontent.com/dmitry-do/ai-toolkit-public/main/docs/assets/deslop-how-it-works.png)
 
-- **Pass 1 — accuracy, first.** The subagent reads the source of truth (for a plugin README, that's
-  the `SKILL.md`, scripts, hooks, and `plugin.json`), then goes through the document claim by claim
-  and fixes what the source contradicts.
-- **Pass 2 — style, second.** Once the content is true, the prose is made direct: lead with the
-  subject, drop the teaser, land each point once. Code blocks and real command output are left as-is.
-- **It flags what it can't verify, and never invents.** A claim with no support in the source is
-  reported, not backfilled with a plausible-sounding number.
-- **`humanizer` is an optional last step.** If it's installed, deslop can hand off to it for a final
-  AI-tell cleanup. It isn't required.
+- **Pass 1: accuracy.** The subagent reads the source of truth (for a plugin README: `SKILL.md`,
+  scripts, hooks and `plugin.json`), then goes through the document claim by claim and fixes what
+  the source contradicts.
+- **Pass 2: style.** When the content is true, it makes the prose direct: Subject first, no teaser,
+  each point said once. Code blocks and real command output stay as they are.
+- **It flags what it can't check and never invents.** A claim with no support in the source goes in
+  the report, with no made-up number to fill the gap.
+- **`humanizer` is an optional last step.** If it's installed, deslop can pass the text to it for a
+  final cleanup of AI tells. Not required.
 
 ## 📦 Install in Claude Code
 
@@ -35,8 +35,8 @@ made-up figure flagged and cut, and the teaser opening rewritten to lead with th
 
 ## 🌐 Claude Web
 
-Build the plugin zip with `scripts/package-plugin.sh deslop` and upload it in **Customize → Plugins**. claude.ai has no subagents, so the
-skill runs the two passes itself, one document at a time, on whatever model you're using. The
-`claude-opus-4-8` pin in `agents/deslop.md` only applies in Claude Code.
+Build the zip with `scripts/package-plugin.sh deslop` and upload it in **Customize → Plugins**.
+claude.ai has no subagents, so the skill runs both passes itself, one document at a time, on the
+model you use. The `claude-opus-4-8` pin in `agents/deslop.md` works in Claude Code only.
 
 Mine, MIT-licensed (see the root [LICENSE](../../LICENSE)).

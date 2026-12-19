@@ -1,21 +1,21 @@
 # 🧩 Plugins
 
-Every plugin in the [ai-toolkit-public](../README.md) marketplace lives here, one directory each. A
-directory holds `.claude-plugin/plugin.json` and usually a `skills/<name>/SKILL.md` (hook-only
-plugins skip it). Click any plugin below for its own README.
+All plugins of the [ai-toolkit-public](../README.md) marketplace, one directory per plugin. Each
+directory has `.claude-plugin/plugin.json` and usually `skills/<name>/SKILL.md` (hook-only plugins
+have none). Click a plugin for its own README.
 
 | Plugin | What it does | Source |
 | --- | --- | --- |
-| 🗺️ [`trip-plan`](./trip-plan) | Itineraries sequenced around opening hours, travel time and anchors → an editable Markdown plan, then a self-contained HTML file and an installable PWA. Blocks the build on booking codes or personal data. | Mine |
+| 🗺️ [`trip-plan`](./trip-plan) | Itineraries ordered around opening hours, travel time and anchors → an editable Markdown plan, then a self-contained HTML file and an installable PWA. Blocks the build on booking codes or personal data. | Mine |
 | 🎙️ [`audio-transcription`](./audio-transcription) | `wav`/`mp3`/`m4a` → timestamped Markdown with Whisper (`mlx-whisper` on Apple Silicon, `openai-whisper` elsewhere). | Mine |
 | 📝 [`meeting-notes`](./meeting-notes) | Raw transcripts in `rec/` → readable meeting summaries, one isolated subagent per transcript. | Mine |
-| 🧾 [`session-cost-stamp`](./session-cost-stamp) | At session end, stamps worked-time, context %, and cost into the transcript as the session title (shows on `--resume`, persists in the file). Requires a statusLine that writes the stash. | Mine |
-| 🦙 [`local-llm-pi`](./local-llm-pi) | Local Qwen3.8 (Flash-Next or 27B) and Inkling 2 for the pi coding agent: picks builds that fit the Mac, serves them with mlx-vlm, tunes context from measurements, proves tool calls work. Claude Code on Apple Silicon only. | Mine |
-| 🧹 [`deslop`](./deslop) | Reworks a document in two passes on `claude-opus-4-8` — verify every claim against its source, then make the prose direct. Bundled agent pins the model; one isolated subagent per document. | Mine |
+| 🧾 [`session-cost-stamp`](./session-cost-stamp) | At session end, writes worked time, context % and cost into the transcript as the session title (shows on `--resume`, stays in the file). Needs a statusLine that writes the stash. | Mine |
+| 🦙 [`local-llm-pi`](./local-llm-pi) | Local Qwen3.8 (Flash-Next or 27B) and Inkling 2 for the pi coding agent: Picks builds that fit the Mac, serves them with mlx-vlm, sets context from measurements, checks that tool calls work. Claude Code on Apple Silicon only. | Mine |
+| 🧹 [`deslop`](./deslop) | Reworks a document in two passes on `claude-opus-4-8`: Checks every claim against its source, then makes the prose direct. Bundled agent pins the model, one isolated subagent per document. | Mine |
 
 ## 📦 Install
 
-From inside Claude Code:
+In Claude Code:
 
 ```
 /plugin marketplace add dmitry-do/ai-toolkit-public
@@ -35,11 +35,12 @@ plugins/<name>/
   scripts/                       # hook + statusline scripts (session-cost-stamp)
 ```
 
-Every plugin README opens the same way: a **Demo** of it running, then **How it works** (a diagram
-of the moving parts), then **How to use** (step by step, with the real input and the real
-output). Every image is generated — the diagram and the GIF by
+Each plugin README has the same order: a **Demo** of it running, then **How it works** (a diagram of
+the moving parts), then **How to use** (step by step, with real input and real output).
+
+All images are generated: the diagram and the GIF by
 [`scripts/docs-assets/build.py`](../scripts/docs-assets/README.md), the screenshots by `shots.py`
-beside it — and all of them live in `docs/assets/` rather than in a plugin, so nothing you install
-carries a picture with it.
+next to it. They all live in `docs/assets/`, not in a plugin, so a plugin you install carries no
+pictures.
 
 See the root [LICENSE](../LICENSE).
