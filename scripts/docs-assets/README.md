@@ -1,6 +1,6 @@
 # docs-assets
 
-Generates the two images that each plugin README has: the **How it works** diagram
+Generates the two images in the plugin READMEs: the **How it works** diagram
 (`docs/assets/<name>-how-it-works.png`) and the **Demo** animation
 (`docs/assets/<name>-demo.gif`).
 
@@ -41,8 +41,7 @@ editable: If a step in a workflow changes, you regenerate the picture instead of
 ## Conventions
 
 - **Demo output is real.** If a plugin ships a script, the lines in `spec_demos.py` are copied from
-  a real run of it. The Claude turns around that output are the ones that the README's *How to use*
-  section walks through. Don't invent output that the tool doesn't produce.
+  a real run of it. Don't invent output that the tool doesn't produce.
 - **Glyph coverage is checked.** Helvetica has no `→` and Menlo has no `⏺`. Both render as a tofu
   box: invisible here, obvious on GitHub. `build.py` scans the spec files for non-ASCII characters
   and fails the build instead of shipping one.

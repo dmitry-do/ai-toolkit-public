@@ -35,8 +35,9 @@ plugins/<name>/
   scripts/                       # hook + statusline scripts (session-cost-stamp)
 ```
 
-Each plugin README has the same order: a **Demo** of it running, then **How it works** (a diagram of
-the moving parts), then **How to use** (step by step, with real input and real output).
+Each plugin README has a **Demo** of it running, then **How it works** (a diagram of the moving
+parts), then install steps for Claude Code and Claude Web. local-llm-pi has no Demo and adds
+**How to use** (step by step).
 
 All images are generated: the diagram and the GIF by
 [`scripts/docs-assets/build.py`](../scripts/docs-assets/README.md), the screenshots by `shots.py`
