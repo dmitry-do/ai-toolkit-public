@@ -1,7 +1,17 @@
 {
-  "updated": "2026-12-14",
+  "updated": "2026-12-14; the qwen4 and muse slots 2026-12-29",
   "note": "broken: the build does not load or does not work in this setup; pick_models.py skips it. folded_norms: the build needs fix_folded_norms.py. Sizes are safetensors bytes from the HF tree API on the date above. Candidates are listed best first within each slot (a judgment: more bits beat fewer, full experts beat pruned at the same bits, pruned 4-bit beats full 2-bit; not benchmarked). Refresh sizes and look for new builds with hf_candidates.py before choosing.",
   "slots": {
+    "qwen4": {
+      "label": "Qwen4",
+      "min_context": 65536,
+      "target_context": 131072,
+      "candidates": [
+        {"repo": "mlx-community/Qwen4-35B-A3B-8bit", "family": "qwen4_moe", "bytes": 59883154624, "quant": "8-bit", "vision": true, "tested": "M5 Max 128 GB, 2026-12-29: tool calls, prompt cache, picture, 124k context"},
+        {"repo": "mlx-community/Qwen4-35B-A3B-6bit", "family": "qwen4_moe", "bytes": 46028786415, "quant": "6-bit", "vision": true, "note": "converted with mlx-lm; not run in mlx-vlm here"},
+        {"repo": "mlx-community/Qwen4-35B-A3B-4bit", "family": "qwen4_moe", "bytes": 32154957785, "quant": "4-bit", "vision": true, "note": "converted with mlx-lm; not run in mlx-vlm here"}
+      ]
+    },
     "qwen": {
       "label": "Qwen",
       "min_context": 65536,
@@ -21,6 +31,15 @@
         {"repo": "lmstudio-community/Qwen3.8-27B-MLX-5bit", "family": "qwen3_5", "bytes": 19416210779, "quant": "5-bit", "vision": true},
         {"repo": "YoozLabs/Qwen3.8-27B-lean-4bit-mlx", "family": "qwen3_5", "bytes": 14045801261, "quant": "mixed 3/4/6-bit", "vision": false, "tested": "M3 Pro 36 GB, 2026-12-14: tool calls, prompt cache, 128k with 8-bit KV"},
         {"repo": "mlx-community/Qwen3.8-27B-4bit", "family": "qwen3_5", "bytes": 16054541349, "quant": "4-bit", "vision": true}
+      ]
+    },
+    "muse": {
+      "label": "Muse-Glimmer",
+      "min_context": 65536,
+      "target_context": 131072,
+      "candidates": [
+        {"repo": "netprojects/Muse-Glimmer-1.5-30B-MLX-8bit", "family": "muse_glimmer", "bytes": 33440982375, "quant": "8-bit", "vision": true, "tested": "M5 Max 128 GB, 2026-12-29: tool calls, prompt cache, picture, 124k context; writes only 14 tok/s"},
+        {"repo": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit", "family": "muse_glimmer", "bytes": 19514287992, "quant": "4-bit", "vision": true}
       ]
     },
     "inkling": {
@@ -51,6 +70,34 @@
       "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
       "thinking_levels": ["low", "medium", "xhigh"],
       "notes": "Sampling matches the Flash-Next card (thinking and instruct modes). 16-bit KV measured on an M5 Max 128 GB: 60.4-60.7 KB/token (TensorFold 4-bit). Some builds store norms with 1 + w folded in (folded_norms): run fix_folded_norms.py on every qwen4_exp download."
+    },
+    "qwen4_moe": {
+      "display": "Qwen4-35B-A3B",
+      "pi_name": "qwen4-35b",
+      "kind": "MoE 35B, about 4B active, plus a 20B n-gram table",
+      "kb_per_token": {"16": 52, "8": null},
+      "kb_per_token_measured": true,
+      "prefill_step": 512,
+      "max_tokens": 32768,
+      "sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0},
+      "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
+      "thinking_levels": ["low", "high", "xhigh"],
+      "off_word": "off",
+      "notes": "Sampling from the Qwen4-35B-A3B card. Its template takes off, and mlx-vlm answers 500 to none."
+    },
+    "muse_glimmer": {
+      "display": "Muse-Glimmer-1.5-30B",
+      "pi_name": "muse-glimmer-1.5",
+      "kind": "dense 30B, 52 layers, 13 with a full KV cache, the others with a 2048-token window",
+      "kb_per_token": {"16": 38, "8": null},
+      "kb_per_token_measured": true,
+      "prefill_step": 512,
+      "max_tokens": 32768,
+      "sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 64},
+      "sampling_off": null,
+      "thinking_levels": ["low", "medium", "high", "xhigh"],
+      "thinking_off": false,
+      "notes": "Sampling from the release's generation_config.json. It always thinks: pi's off goes out as low."
     },
     "qwen3_5": {
       "display": "Qwen3.8-27B",

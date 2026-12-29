@@ -114,7 +114,68 @@ what they do, so you can recognize the failure if it shows up in a new form.
   Raising it needs sudo and does not survive a reboot without the LaunchDaemon (`gpu_limit.sh`).
   Leave at least 6 GiB for macOS.
 
-## Other runtimes (why this skill uses mlx-vlm)
+## sushi
+
+- **sushi answers `/health` with 503 while it loads.** `curl -f` reads that as "no server", so a
+  second pi session would start a second server. `llm-server.sh up` counts 200 and 503 as up.
+- **`/health` does not name the model.** `llm-server.sh key` reads the loaded row of
+  `/v1/models`, and falls back to `run/server.key` while the server process lives.
+- **Requests route by path.** pi's model `id` is the pack folder. sushi resolves a path to its
+  pack. Any other unknown name gets 404 `model_not_found`.
+- **pi's thinking levels go out as `reasoning_effort`.** sushi takes `none` (off), `low`,
+  `medium`, `high`, `xhigh` and `max` for DeepSeek-V4.1. GLM cannot turn thinking off, so
+  `add-sushi` maps pi's `off` to GLM's lowest word.
+- **The user-wire limits.** macOS caps the memory one process may wire at
+  `vm.global_user_wire_limit`, 116.8 GB by default on a 128 GB Mac. sushi's docs say: raise it and
+  `vm.user_wire_limit` together with `iogpu.wired_limit_mb`, or the Mac slows down and can stop
+  answering. `gpu_limit.sh` sets all three.
+- **Logs.** `llm-server.sh` starts sushi with `--log-file off`, so sushi writes its log to stdout,
+  and that goes to `logs/sushi.log`. It also passes `--no-update-check`: Homebrew updates sushi.
+- **A second sushi.** `sushi run`, `sushi serve` without `--port` and the `sushibar` menu bar app
+  use port 12345. The launcher warns if a model is loaded there.
+
+## Thinking "off" on mlx-vlm
+
+- **The word depends on the model's chat template.** mlx-vlm passes `reasoning_effort` through, and a
+  template that doesn't know the word gives HTTP 500 (`Unexpected reasoning effort none`). Qwen3.8 and
+  Inkling take `none`, Qwen4 takes `off`, and Muse can't turn thinking off. `off_word` and `thinking_off`
+  in `candidates.json` hold this. Splash translates `none` itself.
+
+## Stalled downloads
+
+- **Xet can throttle itself to one connection and stay there.** On 2026-12-29, with four big downloads side
+  by side, the last two stopped growing. The newest log in `~/.cache/huggingface/xet/logs` repeated
+  `Decreased concurrency from 1 to 1`. Stop `hf`, delete the `.incomplete` files in the model's
+  `.cache/huggingface/download`, and run `download.sh` again with `HF_HUB_DISABLE_XET=1`. Finished
+  files stay. Then check the hashes: `verify_download.py ORG/REPO DIR --sha256`. The speed went from 17 back to 52 MB/s. A single file over 50 GB needs Xet.
+
+## Splash
+
+- **It reads every `.safetensors` file in the folder.** mlx-vlm follows the index, so
+  `zz-norm-fix.safetensors` works there. Splash stops with `duplicate source tensor`. Use
+  `fix_folded_norms.py --clone`.
+- **It wants the norms without the 1, like mlx-vlm.** Checked on 2026-12-29 against
+  `mlx-community/Qwen3.8-Flash-Next-4bit`: the same tensors are 1.0 lower than in TensorFold's build.
+- **It answers only to its own model name.** A path as the model `id` gets 404. The name is `ORG/NAME`,
+  the last two parts of the folder, and `llm_config.py` writes it to pi's provider.
+- **`/health` is 200 before the model is ready.** `llm-server.sh` waits for `/ready`.
+- **The engine is a child process.** The server process itself is about 130 MB, so `footprint` must
+  count its children. `bench.py` and `llm-server.sh status` do.
+- **Muse and Mistral always think.** pi's `off` is served as `low`. Leave room for it in the output
+  limit, `add-splash` sets a thinking budget too.
+- **Thinking loops on Qwen4.** Splash's docs report them for the 4-bit MLX build. The 8-bit build was
+  not in their test. The budget ends such a loop.
+- **Mistral and Inkling refuse things that look private.** With pi, Mistral would not open a file called
+  `secret.txt` (5 of 5 runs). Inkling read `note.txt` and then would not repeat `kiwi-31211-3`, as it looked
+  like a credential. That's why `menu_test.sh` uses an ordinary sentence in `note.txt`. If a tool call
+  "fails" on these two, read the answer first.
+- **The first start after a Splash update is slow,** macOS compiles the GPU programs again.
+- **Updates.** The launcher uses `--model-dir`, so Splash never asks the Hub and the weights don't
+  change. `brew upgrade splash` updates the engine: stop the server first.
+- **Mistral-5-Nano builds.** Splash loads the ones with `mistral_large5` in `config.json` and refuses
+  `nemochonk`. mlx-vlm 0.8.4 loads neither.
+
+## Other runtimes
 
 - MLX-Serve 26.12.4 could not load Inkling (`PluginLoadFailed`). Its Qwen support worked.
 - unsloth's Inkling GGUF in old caches is a stale revision (arch `inkling2`, 48 blocks). llama.cpp

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pick one model build per slot (qwen, inkling) that fits this Mac, with starting settings.
+"""Pick one mlx-vlm build per slot (qwen4, qwen, muse, inkling) that fits this Mac, with starting settings.
 
     pick_models.py --hw hw.json [--cap-gib 30] [--ram-gib 64] [--refresh]
-                   [--candidates ../assets/candidates.json] [--json pick.json]
+                   [--slots qwen4,muse] [--candidates ../assets/candidates.json] [--json pick.json]
 
 Fit rule (from measurements on an M3 Pro 36 GB, see references/tuning.md):
     peak ~= weights + 0.5 GiB idle overhead + 1.9 GiB prefill transient + context x KB/token
@@ -106,6 +106,7 @@ def main() -> int:
     ap.add_argument("--current-cap", action="store_true", help="use today's GPU cap, not the proposed one")
     ap.add_argument("--refresh", action="store_true", help="re-read sizes from the HF API")
     ap.add_argument("--json", help="write the pick here")
+    ap.add_argument("--slots", help="only these slots, comma list (default: all)")
     a = ap.parse_args()
 
     hw = {}
@@ -121,7 +122,12 @@ def main() -> int:
 
     result = {"cap_gib": round(cap, 2), "cap_source": cap_src, "slots": {}}
     total_bytes = 0
+    want = a.slots.split(",") if a.slots else list(data["slots"])
+    if set(want) - set(data["slots"]):
+        ap.error("unknown slot; have: " + ", ".join(data["slots"]))
     for slot, s in data["slots"].items():
+        if slot not in want:
+            continue
         if a.refresh:
             refresh_sizes(s["candidates"])
         rows = []

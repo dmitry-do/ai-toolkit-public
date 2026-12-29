@@ -31,6 +31,12 @@ The turn 2 matters when the weights fill most of the cap: mlx-vlm sizes the prom
 from free RAM, and on 128 GB with 104 GiB of weights, turn 2 failed above ~90k (APCAdmissionError)
 while the line said 120k. It costs one cold prefill of N tokens.
 
+Splash and sushi size their own memory and cache, so for them phase A does not apply: without
+--confirm, a model on one of them is confirmed at the context in llm.json.
+
+After the sanity check, --confirm also shows the model a picture (vision models) and times a reply of
+a few hundred tokens: a one-line answer is too short to measure the writing speed.
+
 Before any measurement, a sanity check asks "What is 17 times 3?" at temperature 0. A build that
 loads but writes noise (folded norms, a stale prompt cache) stops the run there, with exit code 4.
 
@@ -40,15 +46,18 @@ that is too large does not push the Mac into swap. Python 3.9 standard library o
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import random
 import signal
+import struct
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
+import zlib
 
 GIB = 1024 ** 3
 HEADROOM = 4.0
@@ -60,14 +69,17 @@ WORDS = ("river stone lamp orbit cedar quartz harbor violet copper meadow signal
 
 
 def footprint(pid: int) -> tuple:
-    out = subprocess.run(["footprint", "-p", str(pid), "-f", "bytes"], capture_output=True, text=True).stdout
+    # Splash's engine, which holds the model, is a child of the server process.
+    kids = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True).stdout.split()
+    args = [x for p in [str(pid)] + kids for x in ("-p", p)]
+    out = subprocess.run(["footprint"] + args + ["-f", "bytes"], capture_output=True, text=True).stdout
     cur = peak = 0
     for line in out.splitlines():
         line = line.strip()
         if line.startswith("phys_footprint:"):
-            cur = int(line.split()[1])
+            cur += int(line.split()[1])
         elif line.startswith("phys_footprint_peak:"):
-            peak = int(line.split()[1])
+            peak += int(line.split()[1])
     return cur, peak
 
 
@@ -185,7 +197,7 @@ def sanity(port: int, base: dict) -> bool:
     """A model that loads can still write noise. Catch it before minutes of benchmarks."""
     msgs = [{"role": "user", "content": "What is 17 times 3? Reply with the number only."}]
     try:
-        r = chat(port, dict(base, max_tokens=256, reasoning_effort="none", messages=msgs), 600)
+        r = chat(port, dict(base, max_tokens=2048, messages=msgs), 600)
     except Exception as e:
         print("sanity check: request failed: %s" % e)
         return False
@@ -196,6 +208,44 @@ def sanity(port: int, base: dict) -> bool:
               "  folder. After any fix to the weights, delete the model's folder in LLM_HOME/cache/apc.\n"
               "  Otherwise try the next build. See references/gotchas.md.")
     return ok
+
+
+def picture() -> str:
+    """A 256 x 128 PNG, left half red, right half blue, as a data URL."""
+    row = b"\0" + b"\xe0\x10\x10" * 128 + b"\x10\x20\xe0" * 128
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 128, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(row * 128)) + chunk(b"IEND", b""))
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+def vision(port: int, base: dict) -> bool:
+    msgs = [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": picture()}},
+        {"type": "text", "text": "Which colour is the left half and which is the right half? Reply as: left, right."}]}]
+    try:
+        words = chat(port, dict(base, max_tokens=2048, messages=msgs), 600)["text"].lower()
+    except Exception as e:
+        print("vision check: request failed: %s" % e)
+        return False
+    ok = -1 < words.find("red") < words.find("blue")
+    print("vision check: red | blue -> %r: %s" % (words.strip()[:60], "PASS" if ok else "FAIL"))
+    return ok
+
+
+def writing_speed(port: int, base: dict):
+    """Tokens per second over a few hundred tokens: median of three replies on different topics."""
+    rates = []
+    for topic in ("how a sailing ship tacks", "why bread rises", "how a mechanical clock keeps time"):
+        r = chat(port, dict(base, max_tokens=400, messages=[
+            {"role": "user", "content": "Explain in about 300 words %s." % topic}]), 600)
+        n = r["usage"].get("completion_tokens", 0)
+        if n > 100 and r["total"] > r["ttft"]:
+            rates.append((n - 1) / (r["total"] - r["ttft"]))
+    rate = round(sorted(rates)[len(rates) // 2], 1) if rates else None
+    print("writing speed, short prompts: %s tok/s" % rate)
+    return rate
 
 
 def main() -> int:
@@ -222,9 +272,16 @@ def main() -> int:
     port = conf.get("port", 8092)
     args = a.server_args.split() if a.server_args is not None else None
     cap = a.cap_gib or gpu_cap_gib(conf)
-    apc_gib = float((conf.get("apc") or {}).get("mem_gb", 2)) * 1e9 / GIB
+    own_memory = m.get("backend") in ("splash", "sushi")
+    apc_gib = 0.0 if own_memory else float((conf.get("apc") or {}).get("mem_gb", 2)) * 1e9 / GIB
+    if own_memory and not a.confirm:
+        a.confirm = int(0.97 * m["context"])
+        print("%s runs on %s, which sizes its own memory: confirming its context instead" % (a.key, m["backend"]))
+    model_id = "/".join(m["path"].split("/")[-2:]) if m.get("backend") == "splash" else m["path"]
+    if a.effort == "none":  # the template's own word for it, or the lowest level of a model that always thinks
+        a.effort = m["thinking_levels"][0] if m.get("thinking_off") is False else m.get("off_word", "none")
     rng = random.Random()
-    base = {"model": m["path"], "max_tokens": a.max_tokens, "temperature": 0.0, "reasoning_effort": a.effort}
+    base = {"model": model_id, "max_tokens": a.max_tokens, "temperature": 0.0, "reasoning_effort": a.effort}
     res = {"key": a.key, "model": m["repo"], "server_args": args if args is not None else m.get("server_args"),
            "cap_gib": round(cap, 2), "apc_gib": round(apc_gib, 2), "points": []}
 
@@ -349,6 +406,9 @@ def confirm(a, home, conf, m, port, args, cap, apc_gib, base, rng, res) -> int:
         res["sanity"] = False
         _dump(a, res)
         return 4
+    if "image" in m["input"]:
+        res["vision"] = vision(port, base)
+    res["writing_tok_s"] = writing_speed(port, base)
     r = chat(port, dict(base, max_tokens=1, messages=[{"role": "user", "content": "%08x\n%s" % (
         rng.getrandbits(32), filler(1500, rng))}]), 600)
     wpt = 1500 / max(1, r["usage"].get("prompt_tokens", 1500))

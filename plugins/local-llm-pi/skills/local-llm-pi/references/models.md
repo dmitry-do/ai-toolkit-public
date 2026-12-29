@@ -1,5 +1,7 @@
 # Models: what exists, what fits, how to read a build
 
+This file is for the mlx-vlm fallback. The Splash builds are in `assets/splash-models.json`.
+
 State on 2026-12-14. Builds appear every week. Before you trust the table, refresh it with
 `hf_candidates.py` (see "Refreshing" below).
 

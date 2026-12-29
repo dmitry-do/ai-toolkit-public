@@ -2,6 +2,7 @@
 """Find and fix Qwen3.8-Flash-Next (qwen4_exp) builds that store their norms with `1 + w` folded in.
 
     fix_folded_norms.py MODEL_DIR [--check] [--apc-dir DIR]
+    fix_folded_norms.py MODEL_DIR --clone DEST       (a corrected copy for Splash)
 
 Qwen4ExpRMSNorm computes y * (1 + w). mlx-vlm keeps `w` in its own key layout
 (`language_model.*`) and adds the 1 itself. It subtracts 1 only for checkpoints in mlx-lm's layout
@@ -23,6 +24,11 @@ model.safetensors.index.json.orig (verify_download.py compares that one with Hug
 --apc-dir also deletes this model's prompt-cache folders there: KV computed with the broken
 weights would otherwise come back on a cache hit and look like noise.
 
+--clone DEST makes a second model folder for Splash, which reads every .safetensors file, not only
+the indexed ones, and refuses the fix file as "duplicate source tensor". DEST gets APFS clones of the
+shards (no extra disk until a block changes) with the norms patched in place, and the original index.
+MODEL_DIR stays as it is, fixed for mlx-vlm or not.
+
 --check only reports. Exit codes: 0 not folded or fixed now, 3 folded (with --check),
 4 already fixed, 2 usage or nothing to check. Python 3.9 standard library only.
 """
@@ -34,6 +40,7 @@ import os
 import shutil
 import statistics
 import struct
+import subprocess
 import sys
 from array import array
 
@@ -103,6 +110,43 @@ def write_safetensors(path: str, tensors: dict) -> None:
     os.replace(path + ".tmp", path)
 
 
+def clone(d: str, dest: str) -> int:
+    if os.path.exists(dest):
+        print("fix_folded_norms: %s exists already" % dest, file=sys.stderr)
+        return 2
+    index = os.path.join(d, INDEX)
+    source = index + ".orig" if os.path.exists(index + ".orig") else index
+    weight_map = json.load(open(source))["weight_map"]
+    tmp = dest + ".partial"
+    os.makedirs(tmp)
+    for name in sorted(os.listdir(d)):
+        if name in (FIX, INDEX, INDEX + ".orig") or not os.path.isfile(os.path.join(d, name)):
+            continue
+        subprocess.run(["cp", "-c", os.path.join(d, name), os.path.join(tmp, name)], check=True)
+    shutil.copyfile(source, os.path.join(tmp, INDEX))
+    keys = sorted(k for k in weight_map if k.startswith("language_model.") and k.endswith(FOLDED))
+    shards = {f: Shard(os.path.join(tmp, f)) for f in {weight_map[k] for k in keys}}
+    means = []
+    for k in keys:
+        if k.endswith(PROBE):
+            dtype, _, raw = shards[weight_map[k]].read(k)
+            vals = decode(dtype, raw)
+            means.append(sum(vals) / len(vals))
+    if not means or statistics.median(means) <= THRESHOLD:
+        shutil.rmtree(tmp)
+        print("OK  the norms are not folded: Splash can serve %s itself" % d)
+        return 0
+    for k in keys:
+        shard = shards[weight_map[k]]
+        dtype, _, raw = shard.read(k)
+        with open(shard.path, "r+b") as f:
+            f.seek(shard.base + shard.header[k]["data_offsets"][0])
+            f.write(encode_minus_one(dtype, decode(dtype, raw)))
+    os.replace(tmp, dest)
+    print("CLONED  %s, %d norm tensors corrected in place" % (dest, len(keys)))
+    return 0
+
+
 def clear_apc(apc_dir: str, model_dir: str) -> list:
     prefix = os.path.abspath(model_dir).lstrip("/").replace("/", "_") + "_"
     gone = []
@@ -119,7 +163,10 @@ def main() -> int:
     ap.add_argument("model_dir")
     ap.add_argument("--check", action="store_true", help="only report")
     ap.add_argument("--apc-dir", help="also delete this model's prompt-cache folders here")
+    ap.add_argument("--clone", metavar="DEST", help="write a corrected copy for Splash (APFS clone)")
     a = ap.parse_args()
+    if a.clone:
+        return clone(os.path.abspath(os.path.expanduser(a.model_dir)), os.path.abspath(os.path.expanduser(a.clone)))
 
     d = os.path.abspath(os.path.expanduser(a.model_dir))
     index_path = os.path.join(d, INDEX)

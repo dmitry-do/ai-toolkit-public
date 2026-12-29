@@ -52,10 +52,10 @@
     {
       "name": "local-llm-pi",
       "source": "./plugins/local-llm-pi",
-      "description": "Runs the best Qwen3.8 (Flash-Next or 27B) and Inkling 2 builds your Mac can hold, locally under the pi coding agent, tuned from measurements on that Mac.",
-      "version": "0.2.0",
+      "description": "Runs Qwen4 on Splash under the pi coding agent on an Apple Silicon Mac, with mlx-vlm as the fallback engine. Also suggests Mistral-5-Nano, Qwen3.8, Muse-Glimmer and Inkling 2 where they fit, and tunes everything from measurements on that Mac.",
+      "version": "0.5.0",
       "category": "developer-tools",
-      "keywords": ["local-llm", "mlx", "mlx-vlm", "pi", "qwen", "inkling", "apple-silicon", "macos"]
+      "keywords": ["local-llm", "mlx", "mlx-vlm", "pi", "qwen", "inkling", "apple-silicon", "macos", "splash", "muse", "mistral", "sushi", "deepseek"]
     }
   ]
 }

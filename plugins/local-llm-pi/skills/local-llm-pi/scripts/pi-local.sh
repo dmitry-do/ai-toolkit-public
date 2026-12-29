@@ -1,5 +1,5 @@
 #!/bin/zsh
-# `pi` on a local model served by mlx_vlm.server (OpenAI API with tool calls; no proxy needed).
+# `pi` on a local model served by mlx_vlm.server, sushi or Splash (OpenAI API with tool calls; no proxy needed).
 #   pi [pi args...]          zsh function in ~/.zshrc calls this
 # If the server is up, pi uses whatever model it holds (two models do not fit in memory). If not,
 # it asks which model in llm.json to load (or takes LLM=<key>; with no terminal, loads the default).
@@ -28,11 +28,6 @@ PROVIDER=$(jq -r '.pi_provider // "mlx-local"' "$CONF")
 keys=("${(@f)$(jq -r '.models | keys_unsorted[]' "$CONF")}")
 DEFAULT=$(jq -r '.default // (.models | keys_unsorted[0])' "$CONF")
 mget() { jq -r --arg k "$1" ".models[\$k].$2 // empty" "$CONF" }
-health() { curl -sf --max-time 2 "http://127.0.0.1:$PORT/health" 2>/dev/null }
-served_key() {
-  local p; p=$(health | jq -r '.loaded_model // .model_load_progress.model // empty' 2>/dev/null)
-  jq -r --arg p "$p" '.models | to_entries[] | select(.value.path == $p) | .key' "$CONF" | head -1
-}
 
 # Register first, so a concurrent last-one-out does not stop the server under us.
 mkdir -p "$RUN/sessions"
@@ -50,8 +45,8 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 trap 'exit 129' HUP
 
-if health >/dev/null; then
-  KEY=$(served_key)
+if "$SRV" up; then
+  KEY=$("$SRV" key)
   [[ -n "$KEY" ]] || { echo "pi-local: the server on :$PORT holds a model not in $CONF" >&2; exit 1 }
   if [[ -n "$LLM" && "$LLM" != "$KEY" ]]; then
     echo "pi-local: $(mget $KEY pi_name) is already loaded, so using it, not $LLM." >&2
@@ -80,6 +75,9 @@ else
   # The MLX-Serve app (:11234) holding a model as well would not leave room for this one.
   busy=$(curl -sf --max-time 2 http://127.0.0.1:11234/v1/models 2>/dev/null | jq -r '[.data[] | select(.loaded) | .id] | join(", ")' 2>/dev/null)
   [[ -n "$busy" ]] && echo "pi-local: warning: MLX-Serve also has $busy loaded; memory may run out." >&2
+  # So does a sushi server on its own default port (`sushi serve`, `sushi run`, sushibar).
+  busy=$(curl -sf --max-time 2 http://127.0.0.1:12345/v1/models 2>/dev/null | jq -r '[.data[] | select(.state == "loaded" or .state == "loading") | .id] | join(", ")' 2>/dev/null)
+  [[ -n "$busy" ]] && echo "pi-local: warning: a sushi server on :12345 also has $busy loaded; memory may run out." >&2
 fi
 "$SRV" start "$KEY" || exit 1
 

@@ -1,0 +1,65 @@
+{
+  "updated": "2026-12-29",
+  "note": "Models Splash serves with vision, and the MLX builds to use on each size of Mac, best first. gib: safetensors size from the HF tree API on the date above. min_ram_gb is a judgment from the weights and Splash's memory rule (about 75% of RAM, or the raised GPU cap up to 90%), not a measurement; only builds with `tested` ran on a real Mac. Splash refuses GGUF-only choices here on purpose: this skill uses MLX or native safetensors builds.",
+  "splash": {"version": "1.9.3", "min_macos": "26.4", "min_chip": "M3", "install": "brew install incoai/tap/splash"},
+  "default": "qwen4",
+  "models": {
+    "qwen4": {
+      "pi_name": "qwen4-35b", "display": "Qwen4-35B-A3B", "model_types": ["qwen4_moe"],
+      "good_for": "fast all-rounder: 35B, about 4B active per token",
+      "draft": "incoai/Qwen4-35B-A3B-DFlash2",
+      "thinking_levels": ["low", "high", "xhigh"], "thinking_off": true,
+      "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
+      "server_args": ["--strict-thinking", "auto", "--thinking-token-budget", "24576"],
+      "builds": [
+        {"repo": "mlx-community/Qwen4-35B-A3B-8bit", "quant": "8-bit", "gib": 55.8, "min_ram_gb": 64, "tested": "M5 Max 128 GB, 2026-12-29: picture, tool calls, cached turn at 500k tokens"},
+        {"repo": "mlx-community/Qwen4-35B-A3B-6bit", "quant": "6-bit", "gib": 42.9, "min_ram_gb": 48},
+        {"repo": "mlx-community/Qwen4-35B-A3B-4bit", "quant": "4-bit", "gib": 30.0, "min_ram_gb": 32}
+      ]
+    },
+    "qwen": {
+      "pi_name": "qwen3.8-flash-next", "display": "Qwen3.8-Flash-Next", "model_types": ["qwen4_exp"],
+      "good_for": "the largest model here: 177B mixture of experts",
+      "draft": "incoai/Qwen3.8-Flash-Next-DFlash2",
+      "thinking_levels": ["low", "medium", "xhigh"], "thinking_off": true,
+      "sampling_off": {"temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
+      "server_args": ["--strict-thinking", "auto", "--thinking-token-budget", "24576"],
+      "builds": [
+        {"repo": "mlx-community/Qwen3.8-Flash-Next-4bit", "quant": "4-bit", "gib": 103.9, "min_ram_gb": 128, "note": "a TensorFold 4-bit build that is already on the Mac works too, after fix_folded_norms.py --clone"}
+      ]
+    },
+    "muse": {
+      "pi_name": "muse-glimmer-1.5", "display": "Muse-Glimmer-1.5-30B", "model_types": ["muse_glimmer"],
+      "good_for": "dense 30B; also reads video in Chat requests",
+      "draft": "meta-models/Muse-Glimmer-1.5-30B-assistant",
+      "thinking_levels": ["low", "medium", "high", "xhigh"], "thinking_off": false,
+      "server_args": ["--thinking-token-budget", "24576"],
+      "builds": [
+        {"repo": "netprojects/Muse-Glimmer-1.5-30B-MLX-8bit", "quant": "8-bit", "gib": 31.1, "min_ram_gb": 64, "tested": "M5 Max 128 GB, 2026-12-29: picture, tool calls, cached turn at 239k tokens"},
+        {"repo": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit", "quant": "4-bit", "gib": 18.2, "min_ram_gb": 36}
+      ]
+    },
+    "mistral": {
+      "pi_name": "mistral-5-nano", "display": "Mistral-5-Nano (NemoChonk 95B)", "model_types": ["mistral_large5"],
+      "good_for": "95B mixture of experts, about 7B active per token",
+      "license_note": "Mistral 5 Ecosystem license: a separate agreement is needed above $1B annual revenue or to sell model hosting",
+      "draft": "tlwu/NemoChonk-Nano-95B-A7B-DFlash2",
+      "thinking_levels": ["low", "high", "max"], "thinking_off": false,
+      "server_args": ["--thinking-token-budget", "24576"],
+      "builds": [
+        {"repo": "mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp", "quant": "native MXFP4 experts, oQ4e", "gib": 54.4, "min_ram_gb": 96, "tested": "M5 Max 128 GB, 2026-12-29: picture, tool calls, cached turn at 509k tokens"}
+      ]
+    },
+    "inkling": {
+      "pi_name": "inkling-2-mini", "display": "Inkling-2-Mini", "model_types": ["inkling2_loop"],
+      "good_for": "the smallest download, long context",
+      "draft": "incoai/Inkling-2-Mini-DFlash2",
+      "thinking_levels": ["minimal", "low", "medium", "high", "xhigh", "max"], "thinking_off": true,
+      "server_args": ["--thinking-token-budget", "12288"], "max_tokens": 16384,
+      "builds": [
+        {"repo": "thinkingmachines/Inkling-2-Mini", "quant": "original release, NVFP4/MXFP8", "gib": 18.8, "min_ram_gb": 36, "tested": "M5 Max 128 GB, 2026-12-29: picture, tool calls, cached turn at 502k tokens"},
+        {"repo": "mlx-community/Inkling-2-Mini-4bit", "quant": "4-bit", "gib": 16.1, "min_ram_gb": 32}
+      ]
+    }
+  }
+}
